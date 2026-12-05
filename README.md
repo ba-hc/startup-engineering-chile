@@ -2,9 +2,9 @@
 
 # 🚀 Startup Engineering Chile
 
-**Un mentor de startups para Claude: de la idea al negocio, con evidencia.**
+**Un mentor de startups para Claude y otros agentes: de la idea al negocio (o a un pitch ganador), con evidencia.**
 
-Te acompaña sesión a sesión a validar tu idea, entrevistar clientes, analizar la competencia, definir precio, hacer los números y preparar tu postulación a CORFO, ANID o Start-Up Chile, dejando todo registrado en la carpeta de tu proyecto.
+Te acompaña sesión a sesión a validar tu idea, entrevistar clientes, analizar la competencia, definir precio, hacer los números, armar tu pitch para hackatones o demo days y preparar tu postulación a CORFO, ANID o Start-Up Chile, dejando todo registrado en la carpeta de tu proyecto.
 
 [![CI](https://github.com/ba-hc/startup-engineering-chile/actions/workflows/ci.yml/badge.svg)](https://github.com/ba-hc/startup-engineering-chile/actions/workflows/ci.yml)
 [![Versión](https://img.shields.io/github/v/release/ba-hc/startup-engineering-chile?label=versión)](CHANGELOG.md)
@@ -13,7 +13,7 @@ Te acompaña sesión a sesión a validar tu idea, entrevistar clientes, analizar
 [![Claude Skill](https://img.shields.io/badge/Claude-Skill-D97757.svg)](https://docs.claude.com/en/docs/agents-and-tools/agent-skills/overview)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-3776AB.svg)](https://www.python.org/)
 
-[Instalación](#-instalación) · [Cómo se usa](#-cómo-se-usa) · [Herramientas](#-herramientas) · [Demo](#-pruébalo-con-la-demo) · [Incubadoras](#-para-incubadoras-y-cursos) · [Privacidad](#-privacidad) · [Novedades](#-novedades-en-20)
+[Instalación](#-instalación) · [Cómo se usa](#-cómo-se-usa) · [Herramientas](#-herramientas) · [Demo](#-pruébalo-con-la-demo) · [Incubadoras](#-para-incubadoras-y-cursos) · [Privacidad](#-privacidad) · [Novedades](#-novedades-en-21)
 
 </div>
 
@@ -23,7 +23,7 @@ Te acompaña sesión a sesión a validar tu idea, entrevistar clientes, analizar
 
 Una **skill** (habilidad) para [Claude](https://claude.ai) basada en el pack *Startup Engineering Chile & LATAM 2026*. Incluye:
 
-- un manual en 6 guías por etapa, 40 plantillas completas con encabezado pedagógico (y 71 más en el catálogo), umbrales por etapa y un expediente de 8 tablas núcleo más una bitácora;
+- un manual en 6 guías por etapa, 41 plantillas completas con encabezado pedagógico (y 71 más en el catálogo), umbrales por etapa y un expediente de 8 tablas núcleo más una bitácora;
 - una guía de postulación a CORFO, una biblioteca de fuentes, casos y un plan de 90 días;
 - scripts en Python para los cálculos y revisiones que no conviene dejar a la memoria del modelo.
 
@@ -41,7 +41,8 @@ Claude no te entrega el pack de golpe. Lo aplica a **tu** proyecto en dos modos:
 
 Además:
 
-- ⚡ **Atajos:** `/estado`, `/destrozar`, `/fondos`, `/entrevista`, `/numeros` y `/exportar` (en Claude Code, como comandos del plugin).
+- ⚡ **Atajos:** `/estado`, `/destrozar`, `/fondos`, `/entrevista`, `/numeros`, `/pitch`, `/vuelco` y `/exportar` (en Claude Code, como comandos del plugin).
+- 🏆 **Hackatones y demo days:** de la idea a un pitch de 1, 3 o 5 minutos que aguanta al jurado: plan horario, validación relámpago, demo con Plan B, deck y presentación HTML con modo ensayo y cronómetro, guion, revisión anti-humo y las 10 preguntas difíciles (`pitch.py`).
 - 🧙 **Onboarding en 3 preguntas:** problema, evidencia de calle y situación societaria/objetivo de financiamiento. Con eso crea el estado, te ubica en una etapa y te propone una **misión de 7 días** con criterio de éxito.
 - 🔁 **Retoma donde quedaron.** Lee el expediente, te pregunta por lo pendiente y analiza lo que traes (por ejemplo, notas de entrevistas) contra el criterio que fijaron *antes* de salir a terreno.
 - 🧭 **Te ubica en una ruta de 10 etapas** (G0 Oportunidad → G9 Escala), con nivel de evidencia de 0 a 4 en cada una.
@@ -49,7 +50,7 @@ Además:
 - 💸 **Más allá de validar:** capital privado (ángeles, SAFE, term sheet), venta a grandes empresas, caja y cobro, spin-offs universitarias, salud y otras verticales reguladas, productos con IA, sumarse a una startup ajena, y pivotar o cerrar con orden.
 - 🔍 **Audita tu expediente:** detecta un Go sin evidencia, decisiones que citan evidencia inexistente, experimentos vencidos sin decisión, notas con datos personales, cifras que no cuadran entre el estado y el modelo, entrevistas complacientes y costo hundido.
 - 🏛️ **Fondos públicos:** qué instrumentos calzan con tu perfil (`fondos_matcher.py`), revisión del presupuesto CORFO/ANID (IVA recuperable, aporte pecuniario y valorado, plazo, tope, RR.HH.), coherencia con el marco lógico y límites de caracteres. Antes de afirmar un requisito, lo verifica en la fuente oficial.
-- 🧪 **Pone a prueba tu propuesta** con un *red team* de tres evaluadores (CORFO, comprador B2B e inversionista) y una compuerta antisesgo antes de cada decisión.
+- 🧪 **Pone a prueba tu propuesta** con un *red team* de cuatro evaluadores (CORFO, comprador B2B, inversionista y jurado de hackatón) y una compuerta antisesgo antes de cada decisión.
 - 🔎 **Investiga la competencia** y guarda cada página con URL y fecha, separando lo que dice el sitio de lo que está verificado.
 - 🛑 **Es honesto:** no inventa entrevistas ni clientes, no baja la meta después de ver los datos y te dice cuándo conviene no construir todavía.
 
@@ -76,7 +77,7 @@ flowchart LR
 | **Expediente** (sprint) | Preparar algo concreto en días: una reunión, un pitch, una prueba de precio | Estado, hipótesis, evidencias y una misión de 7 días |
 | **Expediente** (completo) | Validar en serio, postular a fondos, levantar inversión | 8 tablas núcleo, rendiciones y una bitácora para todo lo demás |
 
-Si no lo dices, empieza en Express y pasa al expediente solo si quieres guardarlo.
+Una duda puntual va en Express aunque menciones una carpeta. Si le indicas la carpeta de tu proyecto para trabajar en él, o le pides armar el pitch, la postulación o el expediente completo, parte en Expediente. En la duda, responde en Express y te ofrece guardarlo.
 
 **Modo degradado.** Si no hay terminal ni Python (por ejemplo, Claude.ai sin ejecución de código), la skill trabaja igual:
 
@@ -157,6 +158,22 @@ Si prefieres que la skill sea solo de un proyecto, cópiala en `.claude/skills/`
 
 > Los menús de Claude cambian con el tiempo; si no ves la opción, revisa la [ayuda oficial de Skills](https://support.claude.com/en/articles/12512180-use-skills-in-claude).
 
+### Opción D — Otros clientes de agentes (Antigravity, Codex, Cursor)
+
+La skill es una carpeta con `SKILL.md`, así que también funciona en clientes que leen skills desde `.agents/skills/`. Cópiala dentro del proyecto:
+
+```bash
+mkdir -p .agents/skills
+cp -r startup-engineering-chile/skills/startup-engineering-chile .agents/skills/
+```
+
+```powershell
+New-Item -ItemType Directory -Force .agents\skills | Out-Null
+Copy-Item -Recurse startup-engineering-chile\skills\startup-engineering-chile .agents\skills\
+```
+
+Los atajos de `commands/` son de Claude Code; en otros clientes pide lo mismo en palabras (*"armemos el pitch de 3 minutos"*, *"hagamos el vuelco de la semana"*). La ruta exacta y si el cliente ejecuta los scripts dependen de su versión: revisa su documentación.
+
 ### Requisitos
 
 - **Python 3.8 o superior** para los scripts (solo biblioteca estándar; no hay que instalar paquetes). En Windows, si `python` no funciona, la skill usa `py -3`.
@@ -176,8 +193,10 @@ No necesitas comandos especiales: habla de tu emprendimiento y la skill se activ
 | `/destrozar` | Red team de tu idea, pitch o postulación |
 | `/fondos` | Qué fondos calzan y revisión del presupuesto |
 | `/entrevista` | Guion Mom Test o análisis de tus notas (anonimizadas) |
-| `/numeros` | Unit economics, runway, equilibrio y modelo Excel |
-| `/exportar` | Dashboard, one-pager, deck, Excel, ZIP o data room |
+| `/numeros` | Unit economics, runway, equilibrio, cap table y modelo Excel |
+| `/pitch` | Pitch para hackatón, demo day o concurso: deck, HTML con modo ensayo, guion, revisión anti-humo y cronograma |
+| `/vuelco` | Vuelco semanal en 5 minutos: lo que pasó entra al expediente y sale la misión de la próxima semana |
+| `/exportar` | Dashboard, one-pager, deck, pitch, Excel, ZIP o data room |
 
 Algunas ideas para partir:
 
@@ -188,6 +207,7 @@ Necesito un análisis de competencia para [producto] en Chile.
 Hice 5 entrevistas, te dejo las transcripciones. ¿Cómo lo ves?
 ¿Cuánto me cuesta contratar a un desarrollador con $1.800.000 líquidos?
 Revisa mi presupuesto CORFO antes de enviarlo.
+Estamos en una hackatón de 48 horas: armemos el pitch de 3 minutos.
 Mi socio quiere el 50%. ¿Cómo armamos el vesting?
 Un ángel me ofrece un SAFE con cap de USD 2 millones. ¿Cuánto me diluyo?
 Me ofrecieron opciones en una startup. ¿Cómo evalúo la oferta?
@@ -219,13 +239,14 @@ Claude las ejecuta por ti; también puedes usarlas directamente desde la termina
 
 | Script | Para qué |
 |---|---|
-| `expediente.py` | Onboarding de 3 preguntas, crear, revisar (`doctor`, `estado`, `gate`, `validar`), migrar y consultar el expediente; umbrales por etapa; búsqueda sin internet en el manual, las plantillas y las fuentes (`buscar-fuente`); informes (semanal, one-pager, deck); exportar a CSV o Excel; resumen, empaquetar y restaurar. La lógica vive en `scripts/core/` |
-| `finanzas.py` | Unit economics, punto de equilibrio, runway, escenarios desde el modelo, dilución (SAFE con cap y descuento, pool), reparto en una venta, costo empleado, boletas de honorarios y crédito de la Ley I+D |
-| `fondos_matcher.py` | Qué instrumentos (CORFO, ANID, Sercotec, Start-Up Chile) calzan con tu perfil y por qué |
-| `presupuesto_corfo.py` | Revisión del presupuesto o la rendición: tope, cofinanciamiento, aporte pecuniario y valorado, IVA, plazo, fechas, RR.HH. y pagos a socios; tabla por cuenta en Excel |
-| `cap_table.py` | Cap table con vesting y cliff, SAFE, emisiones y simulación de ronda |
+| `expediente.py` | Onboarding de 3 preguntas (`--modo hackaton` 48 h), crear, revisar (`doctor --sin-red`, `estado --json`, `gate --json`, `validar`), editar sin tocar CSV (`update`, `confirmar`, `set-estado`), migrar y consultar el expediente; umbrales por etapa; búsqueda sin internet en el manual, las plantillas y las fuentes (`buscar-fuente`); informes; exportar a CSV o Excel; resumen, empaquetar y restaurar. La lógica vive en `scripts/core/` |
+| `finanzas.py` | Unit economics, punto de equilibrio, runway, escenarios desde el modelo, dilución (SAFE con cap y descuento, pool, `--acciones-base`), reparto en una venta, costo empleado y honorarios con vigencias automáticas 2027–2029 (`--fecha`), crédito Ley I+D y salida `--json` |
+| `fondos_matcher.py` | Qué instrumentos (CORFO, ANID, Sercotec, Start-Up Chile) calzan con tu perfil (`--mujeres`, `--regiones`, `--json`), estado de convocatoria y por qué |
+| `presupuesto_corfo.py` | Revisión del presupuesto o la rendición: tope, cofinanciamiento, aporte pecuniario y valorado (con variantes `--mujeres` y `--regiones`), IVA, plazo, fechas, RR.HH. y pagos a socios; tabla por cuenta en Excel; `--json` |
+| `cap_table.py` | Cap table con vesting y cliff (también en `emitir`), SAFE, emisiones y simulación de ronda sobre la base real de acciones |
+| `pitch.py` | Hackatón y pitch: deck Marp, presentación HTML offline con modo presentador y cronómetro, guion con demo y Q&A, revisión anti-humo con puntaje y cronograma de 24 a 72 horas |
 | `dataroom.py` | Checklist de data room en 9 carpetas, cifras del pitch sin respaldo y paquete para inversionistas |
-| `auditar.py` | Contradicciones, sesgos e integridad referencial del expediente |
+| `auditar.py` | Contradicciones, sesgos e integridad referencial del expediente (`--json`) |
 | `indicadores_cl.py` | UF, UTM, dólar y euro del día, con caché; conversión entre CLP, UF y USD |
 | `actualizar_parametros.py` | Antigüedad de los datos legales y actualización de los valores de respaldo (UF, UTM) |
 | `modelo_xlsx.py` | Leer y cambiar los supuestos del modelo financiero sin romper sus fórmulas |
@@ -275,9 +296,9 @@ Hoy rige la Ley 19.628; la **Ley 21.719** de protección de datos entra en vigen
 | Recurso | Cantidad | Dónde |
 |---|---|---|
 | Guías del manual por etapa (G0, G1–G2, G3–G4, G5–G6, G7–G9 y transversal) con sus 28 módulos | 6 | `references/manual/` |
-| Flujos de trabajo (retomar, finanzas, fondos, Ley I+D, Sercotec vs CORFO, capital privado, flip, fintech/CMF, ProChile, privacidad…) | 25 | `references/flujos/` |
+| Flujos de trabajo (retomar, hackatón y pitch, finanzas, fondos, Ley I+D, Sercotec vs CORFO, capital privado, flip, fintech/CMF, ProChile, privacidad…) | 26 | `references/flujos/` |
 | Glosario sin humo (44 términos con su trampa típica) y conectores con APIs públicas | 2 | `references/` |
-| Plantillas completas, con encabezado pedagógico y ejemplo bueno y malo | 40 | `assets/plantillas/` |
+| Plantillas completas, con encabezado pedagógico y ejemplo bueno y malo | 41 | `assets/plantillas/` |
 | Plantillas de catálogo (se generan como esqueleto con su criterio) | 71 | `assets/plantillas/catalogo_plantillas.csv` |
 | Umbrales por etapa y tipo de startup (SaaS B2B, B2C, marketplace, deeptech, hardware, servicios) | 10 etapas × 6 | `assets/umbrales_gates.json` |
 | Registros CSV: 8 tablas núcleo, rendiciones y bitácora | 10 | `assets/registros/` |
@@ -286,8 +307,8 @@ Hoy rige la Ley 19.628; la **Ley 21.719** de protección de datos entra en vigen
 | Plan de 90 días, 20 workshops, currículo y mentoría | — | `references/operacion/` |
 | Casos y ejemplo integral (datos pedagógicos) | — | `references/casos/` |
 | Modelo financiero editable (con hoja de fondos y monedas CLP/UF/USD) | 1 | `assets/modelo_financiero.xlsx` |
-| Scripts | 15 | `scripts/` |
-| Atajos para Claude Code | 6 | `commands/` |
+| Scripts | 16 | `scripts/` |
+| Atajos para Claude Code | 8 | `commands/` |
 
 ## 🔎 Investigación web
 
@@ -312,7 +333,7 @@ Qué cambia en la práctica:
 - **Sin la skill**, el modelo tiende a diseñar la app aunque no se haya validado el problema. Tampoco deja registro para retomar, y ante la admisibilidad a fondos responde dudando en vez de verificarla.
 - **Con la skill**, las respuestas son más cortas y el detalle queda en archivos.
 
-Desde entonces la batería creció a **29 casos**: socios, capital privado, compras públicas, internacionalización, flip prematuro, Ley 21.719, Sercotec vs CORFO, modo Express, red team, antisesgo, privacidad, cohorte, persistencia con ZIP, un caso multi-turno y 4 preguntas que **no** deben activar la skill. Los expedientes de prueba se arman al vuelo desde el demo (`tools/armar_fixture.py`), sin copias duplicadas en el repo. El largo de cada respuesta (palabras y preguntas) lo mide un script, no un evaluador LLM. Los casos nuevos todavía no tienen una ronda comparativa publicada. Cómo correrlos, con y sin la skill: [`docs/evals.md`](docs/evals.md).
+Desde entonces la batería creció a **32 casos**: hackatón de la idea al pitch, cap table con ronda y vesting, Ley I+D, socios, capital privado, compras públicas, internacionalización, flip prematuro, Ley 21.719, Sercotec vs CORFO, modo Express, red team, antisesgo, privacidad, cohorte, persistencia con ZIP, un caso multi-turno y 4 preguntas que **no** deben activar la skill. Los expedientes de prueba se arman al vuelo desde el demo (`tools/armar_fixture.py`), sin copias duplicadas en el repo; en Windows sin Bash, arma un fixture con `python tools/armar_fixture.py <carpeta del caso> <carpeta de trabajo>` (ver [`docs/evals.md`](docs/evals.md)). El largo de cada respuesta (palabras y preguntas) lo mide un script, no un evaluador LLM. Los casos nuevos todavía no tienen una ronda comparativa publicada. Cómo correrlos, con y sin la skill: [`docs/evals.md`](docs/evals.md).
 
 ### Tests de los scripts
 
@@ -338,13 +359,13 @@ La [CI](.github/workflows/ci.yml) los corre en Ubuntu y Windows con Python 3.8 y
 .
 ├── .claude-plugin/           manifiestos para instalar como plugin de Claude Code
 ├── .github/workflows/        CI (referencias, datos, tests, demo, ruff) y mantención
-├── commands/                 atajos /estado, /destrozar, /fondos, /entrevista, /numeros, /exportar
+├── commands/                 atajos /estado, /destrozar, /fondos, /entrevista, /numeros, /pitch, /vuelco, /exportar
 ├── skills/
 │   └── startup-engineering-chile/
 │       ├── SKILL.md          instrucciones del mentor (enrutador)
 │       ├── references/       manual, flujos, guía CORFO, biblioteca, casos, operación
 │       ├── assets/           plantillas, registros CSV, modelo financiero, parámetros y fondos
-│       ├── scripts/          15 scripts en Python (biblioteca estándar) y core/ con la lógica compartida
+│       ├── scripts/          16 scripts en Python (biblioteca estándar) y core/ con la lógica compartida
 │       └── evals/            casos de prueba (fixtures generados desde el demo)
 ├── examples/expediente_demo/ expediente ficticio de ejemplo
 ├── tests/                    tests de los scripts
@@ -356,7 +377,16 @@ La [CI](.github/workflows/ci.yml) los corre en Ubuntu y Windows con Python 3.8 y
 └── LICENSE-CONTENIDO.md      CC BY 4.0 (contenido)
 ```
 
-## 🆕 Novedades en 2.0
+## 🆕 Novedades en 2.1
+
+- **Suite de hackatón y pitch** (`pitch.py`, atajo `/pitch`): `preparar` arma el deck Marp, una presentación HTML offline con modo presentador/ensayo (tecla S, cronómetro con alertas) y el guion con demo Golden Path + Plan B, rúbrica del jurado y top 10 preguntas; `revisar` mide tiempo, densidad, humo, placeholders y cifras sin evidencia; `cronograma` reparte 24 a 72 horas.
+- **`/vuelco`**: vuelco semanal en 5 minutos con `expediente.py update`, `confirmar` y `set-estado` (más `--json` en `estado`/`gate`/`auditar` y `onboarding --modo hackaton`).
+- **Vigencias legales automáticas 2027–2029** (`parametros_cl.json`, `finanzas.py --fecha`): retención de honorarios (16 % en 2027 / 17 % en 2028), reforma previsional y primera categoría; `--json` en cálculos financieros y `--acciones-base` en `dilucion`.
+- **Fondos públicos ampliados**: 3 instrumentos nuevos (`sercotec_abeja_emprende`, `sercotec_crece`, `corfo_innova_region`), `variante_mujeres` y `variante_regiones` estructuradas (incluye mínimo pecuniario 10 % en ANID Startup CTCI), estado de `convocatoria` y flags `--regiones` / `--json`.
+- **Correcciones críticas**: `cap_table.py` (inflación ×10 en montos/descuentos, base real en `ronda`, `--vesting` en `emitir`), `finanzas.py` (`--liquido --gratificacion`), `core/fondos.py` (SaaS para rubros tradicionales, `"no recupera IVA"`, `meses_entre`, `tipo_aporte` vacío), `ingestar.py` (lotes y privacidad en cabecera), `dataroom.py` (`TPL-096`), `cohorte.py` (HTML 13 columnas) y `dashboard.html` (JSON embebido válido y ordenamiento chileno).
+- **Regla clara Express vs Expediente**, persona *Jurado de Hackatón* en el red team, plantilla TPL-112, 3 evals nuevos (32 en total) e instalación en otros clientes de agentes (`.agents/skills/`).
+
+### Novedades en 2.0
 
 - **Más liviana:** `SKILL.md` pasa a ser un enrutador de ~5 KB (antes 14 KB) y el detalle se lee solo cuando hace falta. El manual queda en 6 guías por etapa y los 17 registros en 8 tablas núcleo más una bitácora.
 - **Modos Express y Expediente**, respuestas 1-3-1 y **onboarding de 3 preguntas** con misión de 7 días.

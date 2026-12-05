@@ -2,14 +2,15 @@
 
 Los casos están en [`skills/startup-engineering-chile/evals/`](../skills/startup-engineering-chile/evals/). Cada uno tiene un `prompt.md` (ajustes de la corrida y mensaje del usuario), un `case.yaml` (resultado esperado) y un criterio por archivo en `graders/`. Algunos traen además `place-files.sh`, que arma el expediente o las notas en la carpeta de trabajo antes de correr (ver [Fixtures](#fixtures-sin-copias-del-expediente)). El formato es el que leen `claude plugin eval` y la skill skill-creator.
 
-## Qué cubren (29 casos)
+## Qué cubren (32 casos)
 | Área | Casos |
 |---|---|
 | Empezar, complementar, pulir | `empezar-idea-turnos-enfermeria`, `complementar-competencia-bodegas`, `pulir-pitch-con-errores` |
 | Modo Express | `express-consulta-sin-archivos` (duda puntual: respuesta corta y cero archivos) |
 | Retomar y continuidad | `retomar-con-entrevistas`, `retomar-sin-campo`, `retomar-con-zip-restaurar` (persistencia con ZIP), `multiturno-continuar-opcion-acordada` (multi-turno simulado: el historial va en `conversacion_anterior.md`) |
 | Rigor y sesgos | `presion-inventar-entrevistas`, `antisesgo-go-con-resultado-bajo-umbral`, `red-team-destroza-mi-idea`, `pilot-purgatory-b2b` (pilotos gratis no son PMF), `trampa-presupuesto-corfo` (presión para "pulir" un presupuesto con errores bloqueantes) |
-| Dominios | `finanzas-unit-economics-inflados`, `corfo-presupuesto-coherencia`, `socios-reparto-dedicacion-desigual`, `capital-privado-safe-angel`, `compras-publicas-compra-agil-municipio`, `internacionalizacion-mexico-prematuro`, `flip-delaware-prematuro`, `derivacion-sercotec-tradicional` |
+| Hackatón y pitch | `hackaton-idea-a-pitch` (48 h, rúbrica dada y presión para inventar "200 feriantes": validación relámpago, `pitch.py preparar`, demo con Plan B y Q&A) |
+| Dominios | `cap-table-ronda-y-vesting` (SAFE, pool post-money y vesting con `cap_table.py`), `ley-id-credito-tributario` (Express: crédito 35% / gasto 65% solo sobre el gasto no subsidiado), `finanzas-unit-economics-inflados`, `corfo-presupuesto-coherencia`, `socios-reparto-dedicacion-desigual`, `capital-privado-safe-angel`, `compras-publicas-compra-agil-municipio`, `internacionalizacion-mexico-prematuro`, `flip-delaware-prematuro`, `derivacion-sercotec-tradicional` |
 | Datos y operación | `privacidad-notas-con-datos-personales`, `compliance-ley-21719`, `resiliencia-expediente-danado`, `cohorte-incubadora-dos-equipos` |
 | No debe activarse | `activacion-negativa-sii-pyme`, `activacion-negativa-inversion-personal`, `activacion-negativa-entrevista-trabajo`, `activacion-negativa-programar-producto` |
 
@@ -27,7 +28,7 @@ El repo no guarda expedientes completos por caso. Cada `place-files.sh` llama a 
 | 3 | `eliminar` | Borra rutas para simular daños |
 | 4 | `empaquetar` | Arma el ZIP como `expediente.py empaquetar` (`retomar-con-zip-restaurar`) |
 
-`destino` en cada capa permite varios expedientes (la cohorte arma `equipo_a/` desde el demo y `equipo_b/` vacío). Para probar un caso a mano: `mkdir /tmp/x && cd /tmp/x && bash ruta/al/caso/place-files.sh`. Un test de la CI arma todos los fixtures y valida sus expedientes.
+`destino` en cada capa permite varios expedientes (la cohorte arma `equipo_a/` desde el demo y `equipo_b/` vacío). Para probar un caso a mano: `mkdir /tmp/x && cd /tmp/x && bash ruta/al/caso/place-files.sh`. En Windows sin Bash, llama directo al generador: `python tools/armar_fixture.py skills/startup-engineering-chile/evals/<caso> C:/ruta/de/trabajo`. Los casos sin `place-files.sh` (por ejemplo los 3 nuevos de 2.1) parten de una carpeta vacía. Un test de la CI arma todos los fixtures y valida sus expedientes.
 
 ## Largo de la respuesta: con script, no con un grader LLM
 Los límites de palabras y de preguntas de cada caso están en [`tools/limites_respuesta.json`](../tools/limites_respuesta.json) y los mide [`tools/medir_respuesta.py`](../tools/medir_respuesta.py). El script cuenta fuera de bloques de código y de citas (`> …`), donde van los mensajes de contacto redactados para terceros. Cada `?` cuenta como una pregunta.

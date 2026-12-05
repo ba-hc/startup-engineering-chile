@@ -187,9 +187,8 @@ def main(argv=None):
         print(f"\nCreado {a.xlsx} ({len(hojas)} hojas)")
     if a.html:
         e = html.escape
-        filas_html = "".join("<tr>" + "".join(f"<td>{e(str(x))}</td>" for x in [
-            f["equipo"], f["gate"], f["entrevistas"], f["evidencia"], f["estancadas"], f["vencidas"],
-            f["dias"] if f["dias"] is not None else "—", f["decision"], ", ".join(f["alertas"]) or "ok"]) + "</tr>" for f in filas)
+        # Mismas 13 columnas que `cab` (y que la tabla Markdown/CSV).
+        filas_html = "".join("<tr>" + "".join(f"<td>{e(str(x))}</td>" for x in celdas(f)) + "</tr>" for f in filas)
         doc = (f"<!doctype html><html lang='es'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
                f"<title>Cohorte {hoy.isoformat()}</title><style>body{{font:14px system-ui,sans-serif;margin:0;padding:16px;background:#fafaf8;color:#1d1d1b}}"
                f"@media(prefers-color-scheme:dark){{body{{background:#171716;color:#ecebe6}}}}table{{border-collapse:collapse;width:100%}}"

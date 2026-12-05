@@ -43,7 +43,11 @@
       },
       "perfil": [
         "innovacion"
-      ]
+      ],
+      "convocatoria": {
+        "estado": "regional",
+        "nota": "Convocatorias 2026 cerradas; nuevas aperturas por región"
+      }
     },
     "semilla_inicia_mujeres": {
       "nombre": "CORFO Semilla Inicia (liderada por mujeres)",
@@ -75,7 +79,11 @@
       ],
       "perfil": [
         "innovacion"
-      ]
+      ],
+      "convocatoria": {
+        "estado": "regional",
+        "nota": "Convocatorias 2026 cerradas; nuevas aperturas por región"
+      }
     },
     "semilla_expande": {
       "nombre": "CORFO Semilla Expande (etapa 1)",
@@ -106,7 +114,12 @@
       "perfil": [
         "innovacion",
         "con_ventas"
-      ]
+      ],
+      "convocatoria": {
+        "estado": "cerrada",
+        "cierre": "2026-02-24",
+        "nota": "Nacional 2026 cerrada; revisar nueva edición"
+      }
     },
     "escalamiento": {
       "nombre": "CORFO Escalamiento",
@@ -130,7 +143,12 @@
       "perfil": [
         "innovacion",
         "con_ventas"
-      ]
+      ],
+      "convocatoria": {
+        "estado": "cerrada",
+        "cierre": "2026-07-27",
+        "nota": "Llamado 2026 cerrado; revisar nueva edición"
+      }
     },
     "crea_y_valida": {
       "nombre": "CORFO Crea y Valida (individual)",
@@ -154,7 +172,14 @@
       "perfil": [
         "innovacion",
         "con_ventas"
-      ]
+      ],
+      "variante_mujeres": {
+        "cofinanciamiento_max": 0.9
+      },
+      "convocatoria": {
+        "estado": "por_abrir",
+        "nota": "Sin fecha verificada; revisar llamados vigentes"
+      }
     },
     "anid_startup_ctci": {
       "nombre": "ANID Startup CTCI (ex Startup Ciencia)",
@@ -191,12 +216,22 @@
       "prorroga_meses": 6,
       "variante_mujeres": {
         "tope_subsidio_CLP": 134550000,
-        "cofinanciamiento_max": 0.9
+        "cofinanciamiento_max": 0.9,
+        "aporte_pecuniario_min": 0.1
       },
       "perfil": [
         "innovacion",
         "base_cientifica"
-      ]
+      ],
+      "variante_regiones": {
+        "cofinanciamiento_max": 0.9,
+        "aporte_pecuniario_min": 0.1
+      },
+      "convocatoria": {
+        "estado": "abierta",
+        "cierre": "2027-01-14",
+        "nota": "Edición 2027 (Res. Ex. ANID 9568/2026)"
+      }
     },
     "sercotec_semilla_emprende": {
       "nombre": "Sercotec Capital Semilla Emprende",
@@ -217,7 +252,11 @@
       "fuente": "https://www.sercotec.cl/capital-semilla-emprende/",
       "perfil": [
         "tradicional"
-      ]
+      ],
+      "convocatoria": {
+        "estado": "regional",
+        "nota": "Bases regionales"
+      }
     },
     "startup_chile_build": {
       "nombre": "Start-Up Chile Build",
@@ -237,7 +276,12 @@
       "perfil": [
         "innovacion",
         "global"
-      ]
+      ],
+      "convocatoria": {
+        "estado": "cerrada",
+        "cierre": "2026-11-24",
+        "nota": "BIG13 cerrada; montos por generación"
+      }
     },
     "startup_chile_ignite": {
       "nombre": "Start-Up Chile Ignite",
@@ -261,7 +305,14 @@
       "perfil": [
         "innovacion",
         "global"
-      ]
+      ],
+      "variante_mujeres": {
+        "cofinanciamiento_max": 0.9
+      },
+      "convocatoria": {
+        "estado": "por_abrir",
+        "nota": "Por generación; revisar calendario Start-Up Chile"
+      }
     },
     "startup_chile_growth": {
       "nombre": "Start-Up Chile Growth",
@@ -285,6 +336,88 @@
       "perfil": [
         "innovacion",
         "global"
+      ],
+      "variante_mujeres": {
+        "cofinanciamiento_max": 0.6
+      },
+      "convocatoria": {
+        "estado": "por_abrir",
+        "nota": "Por generación; revisar calendario Start-Up Chile"
+      }
+    },
+    "sercotec_abeja_emprende": {
+      "nombre": "Sercotec Capital Abeja Emprende",
+      "tope_subsidio_CLP": 3500000,
+      "cofinanciamiento_max": null,
+      "beneficiarios": [
+        "natural"
+      ],
+      "por_tipo": {
+        "natural": {}
+      },
+      "verificar": [
+        "Solo mujeres mayores de 18 años, sin inicio de actividades en primera categoría",
+        "Bases regionales: confirma en la de tu región el aporte empresarial, el monto para acciones de gestión y el máximo para inversiones",
+        "Convocatoria y fechas por región; confirma que esté abierta antes de postular"
+      ],
+      "fuente": "https://www.sercotec.cl/capital-abeja-emprende/",
+      "convocatoria": {
+        "estado": "regional"
+      },
+      "perfil": [
+        "tradicional"
+      ]
+    },
+    "sercotec_crece": {
+      "nombre": "Sercotec Crece",
+      "tope_subsidio_CLP": 5000000,
+      "cofinanciamiento_max": null,
+      "beneficiarios": [
+        "juridica"
+      ],
+      "por_tipo": {
+        "juridica": {}
+      },
+      "verificar": [
+        "Micro o pequeña empresa con inicio de actividades en primera categoría y ventas acreditables (confirma rango en las bases)",
+        "Bases regionales: confirma aporte empresarial, ítems financiables y montos máximos en la de tu región",
+        "Convocatoria y fechas por región; confirma que esté abierta antes de postular"
+      ],
+      "fuente": "https://www.sercotec.cl/crece/",
+      "convocatoria": {
+        "estado": "regional"
+      },
+      "perfil": [
+        "tradicional",
+        "con_ventas"
+      ]
+    },
+    "corfo_innova_region": {
+      "nombre": "CORFO Innova Región",
+      "tope_subsidio_CLP": 60000000,
+      "cofinanciamiento_max": 0.8,
+      "beneficiarios": [
+        "juridica"
+      ],
+      "por_tipo": {
+        "juridica": {}
+      },
+      "verificar": [
+        "Convocatorias regionales: confirma región, tope y porcentaje en las bases vigentes",
+        "Cofinanciamiento según tamaño de empresa; mayor porcentaje si es liderada por mujeres (confirma en bases)",
+        "Requiere proyecto de innovación (producto, proceso o servicio) con ventas o validación previa",
+        "Montos y plazos cambian por región y llamado: no planifiques con el tope sin verificar"
+      ],
+      "fuente": "https://www.corfo.gob.cl/sites/cpp/programa/innova-region/",
+      "variante_mujeres": {
+        "cofinanciamiento_max": 0.9
+      },
+      "convocatoria": {
+        "estado": "regional"
+      },
+      "perfil": [
+        "innovacion",
+        "con_ventas"
       ]
     }
   }

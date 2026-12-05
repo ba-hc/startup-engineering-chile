@@ -1,11 +1,13 @@
-"""00_estado.md: plantilla, acciones, hipótesis estancadas, números clave, misión de 7 días y onboarding de 3 preguntas."""
+"""00_estado.md: plantilla, acciones, hipótesis estancadas, números clave, misión de 7 días, onboarding y actualización atómica."""
 import datetime as dt
+import os
 import re
+import sys
 
 from .config import GATES
 from .registros import filas
 from .schemas import fecha_iso, parse_monto
-from .storage import leer_estado, leer_manifest, seccion
+from .storage import bloqueo, escribir_atomico, estado_path, leer_estado, leer_manifest, seccion
 
 ESTADO_TPL = """# Expediente: {proyecto}
 
@@ -189,3 +191,129 @@ def hipotesis_estancadas(base, hoy, dias=14):
 def gate_actual_de(base):
     mm = re.search(r"Gate actual:\*\*\s*(G\d)", seccion(leer_estado(base), "Foco actual"))
     return mm.group(1) if mm else None
+
+
+# ---------------------------------------------------------------- escritura de 00_estado.md
+def _span(txt, titulo):
+    """(inicio, fin) del cuerpo de la sección '## titulo' o None."""
+    m = re.search(r"^## " + re.escape(titulo) + r"[ \t]*\n(.*?)(?=^#{2,3} |\Z)", txt, re.M | re.S)
+    return (m.start(1), m.end(1)) if m else None
+
+
+def _poner_campo(cuerpo, etiqueta, valor):
+    """Reemplaza el valor de '- **Etiqueta:** …' en el cuerpo de una sección; si no existe, agrega la línea."""
+    valor = " ".join(str(valor).split())
+    pat = re.compile(r"^(-\s*\*\*" + re.escape(etiqueta) + r":\*\*)[ \t]*.*$", re.M)
+    if pat.search(cuerpo):
+        return pat.sub(lambda m: m.group(1) + (" " + valor if valor else ""), cuerpo, count=1)
+    lineas = cuerpo.rstrip("\n").split("\n") if cuerpo.strip() else []
+    ult = max([i for i, l in enumerate(lineas) if l.lstrip().startswith("- **")] or [len(lineas) - 1])
+    lineas.insert(ult + 1, f"- **{etiqueta}:**" + (" " + valor if valor else ""))
+    return "\n".join(lineas) + "\n\n"
+
+
+def _editar_seccion(txt, titulo, fn, crear_antes=None):
+    sp = _span(txt, titulo)
+    if sp is None:
+        nuevo = f"## {titulo}\n" + fn("").rstrip("\n") + "\n\n"
+        if crear_antes:
+            m = re.search(r"^## " + re.escape(crear_antes) + r"\b", txt, re.M)
+            if m:
+                return txt[:m.start()] + nuevo + txt[m.start():]
+        return txt.rstrip("\n") + "\n\n" + nuevo
+    ini, fin = sp
+    cuerpo = fn(txt[ini:fin])
+    if fin < len(txt) and not cuerpo.endswith("\n\n"):
+        cuerpo = cuerpo.rstrip("\n") + "\n\n"
+    return txt[:ini] + cuerpo + txt[fin:]
+
+
+def _celda(v):
+    return " ".join(str(v if v is not None else "").replace("|", "/").split())
+
+
+def _editar_ruta(cuerpo, updates):
+    """updates: {gate: estado} o {gate: {'estado','evidencia','mueve'}}; gate = 'G1' o el inicio de la fila."""
+    lineas = cuerpo.split("\n")
+    pendientes = dict(updates)
+    for i, l in enumerate(lineas):
+        if not l.startswith("|") or re.match(r"^\|\s*(Gate\b|-)", l):
+            continue
+        celdas = [c.strip() for c in l.strip().strip("|").split("|")]
+        for g in list(pendientes):
+            if re.match(re.escape(g) + r"(\b|\s|$)", celdas[0], re.I):
+                u = pendientes.pop(g)
+                if not isinstance(u, dict):
+                    u = {"estado": u}
+                while len(celdas) < 4:
+                    celdas.append("")
+                for k, j in (("estado", 1), ("evidencia", 2), ("mueve", 3)):
+                    if u.get(k) is not None:
+                        celdas[j] = _celda(u[k])
+                lineas[i] = "| " + " | ".join(celdas) + " |"
+                break
+    if pendientes:
+        sys.exit(f"Gate(s) no encontrados en la tabla Ruta: {', '.join(pendientes)}")
+    return "\n".join(lineas)
+
+
+def _agregar_fila_tabla(cuerpo, fila):
+    lineas = cuerpo.rstrip("\n").split("\n")
+    ult = max([i for i, l in enumerate(lineas) if l.startswith("|")] or [len(lineas) - 1])
+    lineas.insert(ult + 1, "| " + " | ".join(_celda(c) for c in fila) + " |")
+    return "\n".join(lineas) + "\n"
+
+
+def actualizar_estado(base, gate=None, mision_txt=None, vence=None, criterio=None, estado_mision=None, numeros=None,
+                      ruta_updates=None, bitacora_fila=None):
+    """Actualiza 00_estado.md de forma atómica (bajo el bloqueo del expediente). Devuelve la lista de cambios.
+
+    gate → «Foco actual»; mision_txt/vence/criterio/estado_mision → «Misión de 7 días»; numeros {etiqueta: valor}
+    → «Números clave»; ruta_updates {gate: estado | {estado, evidencia, mueve}} → tabla «Ruta»;
+    bitacora_fila [fecha, qué se hizo, evidencia, decisión, próxima] (o dict con esas claves) → «Bitácora de sesiones».
+    """
+    cambios = []
+    if gate is not None:
+        gate = gate.strip().upper()
+        if not re.fullmatch(r"G\d", gate):
+            sys.exit(f"Gate inválido '{gate}': usa G0–G9.")
+    if vence and not fecha_iso(vence):
+        sys.exit(f"vence='{vence}' no es AAAA-MM-DD.")
+    with bloqueo(base):
+        path = estado_path(base)
+        if not os.path.exists(path):
+            sys.exit(f"No existe {path}. Crea el expediente con `expediente.py onboarding` o `init`.")
+        txt = leer_estado(base)
+        if gate is not None:
+            txt = _editar_seccion(txt, "Foco actual", lambda c: _poner_campo(c, "Gate actual", gate), "Misión de 7 días")
+            cambios.append(f"Gate actual: {gate}")
+        mis = [("Misión", mision_txt), ("Vence", vence), ("Cómo sabremos que se cumplió", criterio), ("Estado", estado_mision)]
+        if mision_txt and estado_mision is None:
+            mis[3] = ("Estado", "abierta")
+        for et, v in mis:
+            if v is not None:
+                txt = _editar_seccion(txt, "Misión de 7 días", lambda c, et=et, v=v: _poner_campo(c, et, v), "Trabajo de campo pendiente")
+                cambios.append(f"Misión · {et}: {v}")
+        for et, v in (numeros or {}).items():
+            txt = _editar_seccion(txt, "Números clave", lambda c, et=et, v=v: _poner_campo(c, et, v), "Ruta")
+            cambios.append(f"Número clave · {et}: {v}")
+        if ruta_updates:
+            txt = _editar_seccion(txt, "Ruta", lambda c: _editar_ruta(c, ruta_updates))
+            cambios.append("Ruta: " + ", ".join(f"{g}={u if not isinstance(u, dict) else u.get('estado', '…')}" for g, u in ruta_updates.items()))
+        if bitacora_fila:
+            if isinstance(bitacora_fila, dict):
+                b = bitacora_fila
+                fila = [b.get("fecha") or dt.date.today().isoformat(), b.get("que", b.get("hecho", "")), b.get("evidencia", "—"),
+                        b.get("decision", "—"), b.get("proxima", "—")]
+            else:
+                fila = list(bitacora_fila) + ["—"] * (5 - len(bitacora_fila))
+                fila = fila[:5]
+                if not fila[0]:
+                    fila[0] = dt.date.today().isoformat()
+            vacio = "| Fecha | Qué se hizo | Evidencia nueva | Decisión | Para la próxima |\n|---|---|---|---|---|\n"
+            txt = _editar_seccion(txt, "Bitácora de sesiones",
+                                  lambda c: _agregar_fila_tabla(c if "|" in c else vacio, [x or "—" for x in fila]))
+            cambios.append(f"Bitácora: {fila[0]} · {fila[1]}")
+        if cambios:
+            escribir_atomico(path, txt)
+    return cambios

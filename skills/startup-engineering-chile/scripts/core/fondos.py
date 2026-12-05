@@ -60,13 +60,38 @@ def fecha(v):
         return None
 
 
-def condiciones(inst, mujeres=False):
-    """(tope, cofinanciamiento) aplicando la variante para empresas lideradas por mujeres si existe."""
+def _variantes(inst, mujeres=False, regiones=False):
+    vs = []
+    if mujeres and inst.get("variante_mujeres"):
+        vs.append(inst["variante_mujeres"])
+    if regiones and inst.get("variante_regiones"):
+        vs.append(inst["variante_regiones"])
+    return vs
+
+
+def condiciones(inst, mujeres=False, regiones=False):
+    """(tope, cofinanciamiento) aplicando las variantes (liderada por mujeres / fuera de la RM) que existan.
+
+    Si aplican varias, usa el mayor tope y el mayor cofinanciamiento (se elige la más favorable al postular).
+    """
     tope, cof = inst.get("tope_subsidio_CLP"), inst.get("cofinanciamiento_max")
-    var = inst.get("variante_mujeres") or {}
-    if mujeres and var:
-        tope, cof = var.get("tope_subsidio_CLP", tope), var.get("cofinanciamiento_max", cof)
+    for var in _variantes(inst, mujeres, regiones):
+        t, c = var.get("tope_subsidio_CLP"), var.get("cofinanciamiento_max")
+        if t is not None:
+            tope = t if tope is None else max(tope, t)
+        if c is not None:
+            cof = c if cof is None else max(cof, c)
     return tope, cof
+
+
+def aporte_pecuniario_minimo(inst, mujeres=False, regiones=False):
+    """Fracción mínima de aporte pecuniario (o None), tomando la menor exigencia entre las variantes aplicables."""
+    pmin = inst.get("aporte_pecuniario_min")
+    for var in _variantes(inst, mujeres, regiones):
+        v = var.get("aporte_pecuniario_min")
+        if v is not None:
+            pmin = v if pmin is None else min(pmin, v)
+    return pmin
 
 
 def evaluar_elegibilidad(inst, tipo=None, meses_inicio=None, ventas_12m=None, ventas_solucion=None, trl=None, uf=None):
@@ -128,16 +153,22 @@ def evaluar_elegibilidad(inst, tipo=None, meses_inicio=None, ventas_12m=None, ve
 
 
 def meses_entre(a, b):
-    return (b.year - a.year) * 12 + (b.month - a.month) + (1 if b.day >= a.day else 0)
+    """Meses calendario de ejecución entre a y b (una fracción de mes cuenta como mes; mínimo 1).
+
+    2026-01-15 a 2026-11-15 = 10; 2027-03-01 a 2027-10-31 = 8.
+    """
+    return max(1, (b.year - a.year) * 12 + (b.month - a.month) + (1 if b.day > a.day else 0))
 
 
-def revisar_presupuesto(filas, inst, inicio=None, fin=None, recupera_iva=False, tope_rrhh=None, tope_admin=None, mujeres=False):
+def revisar_presupuesto(filas, inst, inicio=None, fin=None, recupera_iva=False, tope_rrhh=None, tope_admin=None, mujeres=False,
+                        regiones=False):
     """Revisa el presupuesto (filas de rendiciones.csv) contra el instrumento.
 
     Devuelve (resultados, totales, por_cuenta). resultados = [(estado, texto)] con OK / PROBLEMA / AVISO / VERIFICAR.
     """
     res = []
-    tot = {"presupuesto": 0.0, "subsidio": 0.0, "aporte": 0.0, "pecuniario": 0.0, "valorado": 0.0, "rrhh": 0.0, "admin": 0.0}
+    tot = {"presupuesto": 0.0, "subsidio": 0.0, "aporte": 0.0, "pecuniario": 0.0, "valorado": 0.0, "sin_clasificar": 0.0,
+           "rrhh": 0.0, "admin": 0.0}
     por_cuenta = {}
     socios = []  # (gasto_id, presupuesto, quién) de filas de RR.HH. que parecen pagar a un socio
     for f in filas:
@@ -160,7 +191,9 @@ def revisar_presupuesto(filas, inst, inicio=None, fin=None, recupera_iva=False, 
         if ap > 0:
             if tipo_ap not in ("pecuniario", "valorado"):
                 res.append(("AVISO", f"{gid}: aporte {clp(ap)} sin tipo_aporte (pecuniario o valorado)"))
-            tot["valorado" if tipo_ap == "valorado" else "pecuniario"] += ap
+                tot["sin_clasificar"] += ap
+            else:
+                tot[tipo_ap] += ap
             if tipo_ap == "valorado" and "valorado" not in (inst.get("aporte_tipos") or ["pecuniario", "valorado"]):
                 res.append(("PROBLEMA", f"{gid}: este instrumento no acepta aporte valorado"))
         iva = (f.get("iva_incluido") or "").strip().lower() in ("si", "sí")
@@ -191,11 +224,12 @@ def revisar_presupuesto(filas, inst, inicio=None, fin=None, recupera_iva=False, 
         tot["subsidio"] += s
         tot["aporte"] += ap
         c = f.get("cuenta_presupuestaria", "") or "(sin cuenta)"
-        por_cuenta.setdefault(c, {"total": 0.0, "subsidio": 0.0, "pecuniario": 0.0, "valorado": 0.0})
+        por_cuenta.setdefault(c, {"total": 0.0, "subsidio": 0.0, "pecuniario": 0.0, "valorado": 0.0, "sin_clasificar": 0.0})
         por_cuenta[c]["total"] += p
         por_cuenta[c]["subsidio"] += s
-        por_cuenta[c]["valorado" if tipo_ap == "valorado" else "pecuniario"] += ap
-    tope, cof = condiciones(inst, mujeres)
+        if ap > 0:
+            por_cuenta[c][tipo_ap if tipo_ap in ("pecuniario", "valorado") else "sin_clasificar"] += ap
+    tope, cof = condiciones(inst, mujeres, regiones)
     if tope:
         res.append(("OK" if tot["subsidio"] <= tope else "PROBLEMA", f"subsidio total {clp(tot['subsidio'])} vs tope {clp(tope)}"))
     if cof and tot["presupuesto"]:
@@ -203,11 +237,13 @@ def revisar_presupuesto(filas, inst, inicio=None, fin=None, recupera_iva=False, 
         res.append(("OK" if share <= cof + 1e-9 else "PROBLEMA",
                     f"subsidio = {share * 100:.1f}% del costo total (máximo {cof * 100:.0f}%); aporte mínimo "
                     f"{clp(tot['presupuesto'] * (1 - cof))}, tienes {clp(tot['aporte'])}"))
-    pmin = inst.get("aporte_pecuniario_min")
+    pmin = aporte_pecuniario_minimo(inst, mujeres, regiones)
     if pmin and tot["presupuesto"]:
         req = tot["presupuesto"] * pmin
+        extra = (f"; {clp(tot['sin_clasificar'])} de aporte sin tipo_aporte no se cuentan como pecuniario"
+                 if tot["sin_clasificar"] else "")
         res.append(("OK" if tot["pecuniario"] + 1 >= req else "PROBLEMA",
-                    f"aporte pecuniario {clp(tot['pecuniario'])} vs mínimo {pmin * 100:.0f}% del costo ({clp(req)})"))
+                    f"aporte pecuniario {clp(tot['pecuniario'])} vs mínimo {pmin * 100:.0f}% del costo ({clp(req)}){extra}"))
     for c, lim in (inst.get("topes_por_cuenta_pct") or {}).items():
         v = sum(x["total"] for k, x in por_cuenta.items() if c.lower() in k.lower())
         if tot["presupuesto"] and v / tot["presupuesto"] > lim:
@@ -259,12 +295,45 @@ def revisar_presupuesto(filas, inst, inicio=None, fin=None, recupera_iva=False, 
 JURIDICA = re.compile(r"\bSpA\b|\bLtda\b|\bS\.?A\.?\b|\bEIRL\b|sociedad|persona jur[ií]dica|empresa constituida", re.I)
 NATURAL = re.compile(r"persona natural|sin (empresa|sociedad)|sin constituir|no (tenemos|tengo) empresa", re.I)
 TRADICIONAL = re.compile(r"panader|minimarket|almac[eé]n|peluquer|restaur|cafeter|amasander|ferreter|botiller|negocio de barrio|"
-                         r"emprendimiento tradicional|kiosco|food ?truck|taller mec", re.I)
+                         r"emprendimiento tradicional|negocio tradicional|kiosco|food ?truck|taller mec", re.I)
+TRADICIONAL_EXPLICITO = re.compile(r"negocio tradicional|emprendimiento tradicional|sin innovaci[oó]n", re.I)
+# Software o tecnología *para* un rubro tradicional (p. ej. "app para panaderías") no es un negocio tradicional.
+TECH_PARA_RUBRO = re.compile(r"para\s+(?:\w+\s+){0,2}?(?:panader|minimarket|almac|restaur|cafeter|peluquer|ferreter|taller)", re.I)
+TECNOLOGIA = re.compile(r"\b(saas|software|app|plataforma|ia|inteligencia artificial|marketplace|iot|hardware|biotech|deep\s?tech)\b",
+                        re.I)
+MUJERES = re.compile(r"liderad[ao]s?\s+por\s+mujer(es)?|\bfundadoras?\b|\bsocias?\b", re.I)
+MUJERES_NEG = re.compile(r"\b(no|sin)\s+(es\s+|está\s+|somos\s+)?(liderad[ao]\s+por\s+mujer(es)?|socias?|fundadoras?)\b|\b0\s+socias?\b",
+                         re.I)
+IVA_NEG = re.compile(r"no recupera (el )?IVA|exent[oa] de IVA|sin cr[eé]dito fiscal", re.I)
+IVA_SI = re.compile(r"recupera (el )?IVA|cr[eé]dito fiscal", re.I)
+# Orden: los patrones específicos van antes que los genéricos (p. ej. "abeja emprende" antes que "sercotec").
+PATRONES_INSTRUMENTO = (
+    ("semilla_inicia_mujeres", r"semilla inicia[^\n]{0,40}mujer"),
+    ("semilla_inicia", r"semilla inicia"),
+    ("semilla_expande", r"semilla expande"),
+    ("anid_startup_ctci", r"startup (ciencia|ctci)"),
+    ("crea_y_valida", r"crea y valida"),
+    ("corfo_innova_region", r"innova regi[oó]n"),
+    ("startup_chile_build", r"start-?\s?up chile build|\bsuch build\b|\bbuild\b[^\n]{0,20}start-?\s?up chile"),
+    ("startup_chile_ignite", r"start-?\s?up chile ignite|\bsuch ignite\b|\bignite\b"),
+    ("startup_chile_growth", r"start-?\s?up chile growth|\bsuch growth\b"),
+    ("escalamiento", r"escalamiento"),
+    ("sercotec_abeja_emprende", r"abeja emprende|capital abeja"),
+    ("sercotec_crece", r"sercotec crece|\bcrece\b[^\n]{0,20}sercotec|fondo crece"),
+    ("sercotec_semilla_emprende", r"sercotec|capital semilla"),
+)
+
+
+def _seccion(txt, titulo):
+    m = re.search(r"^#{2,3} " + titulo + r"[^\n]*\n(.*?)(?=^#{2,3} |\Z)", txt, re.M | re.S | re.I)
+    return m.group(1) if m else ""
 
 
 def perfil_desde_estado(txt, hoy=None):
     """dict con tipo, meses_inicio, ventas_12m, trl, mujeres, tradicional e inicio/fin del proyecto inferidos de 00_estado.md."""
     hoy = hoy or dt.date.today()
+    m_perfil = re.search(r"^## Perfil\s*\n(.*?)(?=^#{2,3} |\Z)", txt, re.M | re.S)
+    sec = m_perfil.group(1) if m_perfil else txt
     socied = " ".join(re.findall(r"\*\*Situaci[oó]n societaria[^:]*:\*\*\s*(.*)", txt))
     perfil = {}
     if NATURAL.search(socied):
@@ -283,19 +352,26 @@ def perfil_desde_estado(txt, hoy=None):
     t = re.search(r"TRL\s*(\d)", txt)
     if t:
         perfil["trl"] = int(t.group(1))
-    perfil["mujeres"] = bool(re.search(r"liderad[ao] por mujer|fundadoras?\b|socias\b", txt, re.I))
-    perfil["tradicional"] = bool(TRADICIONAL.search(txt))
+    # Mujeres: solo en Perfil, Equipo y Situación societaria, descartando negaciones ("sin socias", "no es liderada por mujeres").
+    equipo = " ".join(re.findall(r"\*\*Equipo[^:]*:\*\*\s*(.*)", txt))
+    zona = "\n".join(x for x in ((sec if m_perfil else ""), _seccion(txt, "Equipo"), equipo, socied) if x)
+    perfil["mujeres"] = bool(MUJERES.search(MUJERES_NEG.sub(" ", zona)))
+    trad = bool(TRADICIONAL.search(sec))
+    if trad and not TRADICIONAL_EXPLICITO.search(sec) and (TECH_PARA_RUBRO.search(sec) or TECNOLOGIA.search(sec)):
+        trad = False
+    perfil["tradicional"] = trad
     proy = " ".join(re.findall(r"\*\*Proyecto postulado:\*\*\s*(.*)", txt)) or " ".join(re.findall(r"inicio del proyecto[^\n]*", txt, re.I))
     fechas = re.findall(r"\d{4}-\d{2}-\d{2}", proy)
     if fechas:
         perfil["inicio"] = dt.date.fromisoformat(fechas[0])
         if len(fechas) > 1:
             perfil["fin"] = dt.date.fromisoformat(fechas[1])
-    if re.search(r"recupera (el )?IVA|cr[eé]dito fiscal", txt, re.I):
+    if IVA_NEG.search(txt):
+        perfil["recupera_iva"] = False
+    elif IVA_SI.search(txt):
         perfil["recupera_iva"] = True
     obj = " ".join(re.findall(r"\*\*Objetivo[^:]*:\*\*\s*(.*)", txt))
-    for clave, pat in (("semilla_inicia", r"semilla inicia"), ("semilla_expande", r"semilla expande"), ("anid_startup_ctci", r"startup (ciencia|ctci)"),
-                       ("crea_y_valida", r"crea y valida"), ("escalamiento", r"escalamiento"), ("sercotec_semilla_emprende", r"sercotec|capital semilla")):
+    for clave, pat in PATRONES_INSTRUMENTO:
         if re.search(pat, obj, re.I):
             perfil["instrumento"] = clave
             break

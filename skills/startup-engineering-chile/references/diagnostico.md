@@ -10,6 +10,8 @@ El diagnóstico se reparte en dos momentos:
 - **Express** (por defecto): una duda puntual o exploratoria ("¿califico a Semilla Inicia?", "¿cuánto me cuesta contratar a alguien con $1,2M líquido?", "¿qué es un SAFE?"). Responde en formato 1-3-1, con script si hay cálculo, y **no crees archivos ni `expediente/`**. Cierra, una sola vez, ofreciendo guardarlo como proyecto.
 - **Expediente**: el usuario quiere validar en serio, postular, levantar capital, o ya tiene un expediente. Si no existe, haz el onboarding de 3 preguntas y corre `expediente.py onboarding`. Nivel `sprint` (estado + hipótesis + evidencias) para preparar algo en días; `completo` para un proceso largo. Empieza liviano y sube cuando haga falta.
 - En un repo de código o ante una consulta suelta, responde primero y **ofrece** crear el expediente diciendo dónde.
+- **Regla clara**: una duda puntual va en Express aunque el mensaje mencione una carpeta. Inicia Expediente (onboarding si no existe) cuando el usuario te indica la carpeta del proyecto para trabajar en él, o pide armar el pitch, la postulación o el expediente completo. En la duda, responde en Express y ofrece guardarlo.
+- **Modo hackatón** (24–72 h, demo day o concurso de pitch): Expediente nivel `sprint` con `expediente.py onboarding --modo hackaton --nivel sprint`, que fija un sprint de 48 h en vez de la misión de 7 días. Sigue `references/flujos/hackaton_y_pitch.md`: rúbrica, validación relámpago (3–5 conversaciones, 3 alternativas, un dato oficial), demo Golden Path + Plan B y `scripts/pitch.py` (`cronograma`, `preparar`, `revisar`). Ritmo más rápido, mismo rigor: nada de evidencia inventada para el escenario.
 
 ## Onboarding en 3 preguntas
 | # | Pregunta | Campo de `00_estado.md` | Para qué |

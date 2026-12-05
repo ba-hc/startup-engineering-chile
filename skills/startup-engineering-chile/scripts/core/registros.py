@@ -174,6 +174,12 @@ def agregar(base, reg, valores, confirmado=False, forzar=False, avisar=print):
             valores["estado"] = "confirmado" if confirmado else "propuesta-agente"
         fila = [valores.get(c, "") for c in header]
         escribir_atomico(path, csv_texto(header, rows + [fila]), bom=tiene_bom(path))
+    _avisos_post(base, valores, idcol, avisar)
+    return valores.get(idcol, "")
+
+
+def _avisos_post(base, valores, idcol, avisar):
+    """Avisos de referencias inexistentes y de datos personales tras escribir una fila."""
     for col, v in valores.items():
         destino = REFERENCIAS.get(col)
         if not destino or col == idcol or not v:
@@ -187,7 +193,141 @@ def agregar(base, reg, valores, confirmado=False, forzar=False, avisar=print):
     if pii:
         avisar(f"AVISO privacidad: la fila parece contener {', '.join(pii)}. Anonimiza (ENT-00X, rol) "
                "o usa ingestar.py antes de guardar notas.", file=sys.stderr)
-    return valores.get(idcol, "")
+
+
+def actualizar(base, reg, rid, cambios, confirmado=False, avisar=print):
+    """Actualiza la fila con ID `rid` de un registro (núcleo, rendiciones, bitacora o nombre antiguo).
+
+    En la bitácora, los campos que no son columnas se fusionan dentro del JSON `datos`. Con un nombre antiguo
+    (p. ej. riesgos) los campos se traducen a la bitácora igual que en `agregar`. Valida tipos, decisiones,
+    referencias y datos personales, y guarda de forma atómica bajo el bloqueo del expediente.
+    Devuelve el dict de la fila actualizada.
+    """
+    reg = reg.replace(".csv", "")
+    rid = (rid or "").strip()
+    if not rid:
+        sys.exit("Falta el ID de la fila a actualizar.")
+    cambios = {k.strip(): (v or "").strip() for k, v in cambios.items()}
+    legado = reg if reg in LEGADO else None
+    tipo_legado = None
+    if legado:
+        tipo_legado, cols_legado, mapa = LEGADO[reg]
+        malos = [k for k in cambios if k not in cols_legado]
+        if malos:
+            sys.exit(f"Campo(s) {', '.join(malos)} no existen en {reg}. Columnas: {', '.join(cols_legado)}")
+        traducidos = {}
+        for k, v in cambios.items():
+            traducidos[mapa.get(k, k)] = v
+        cambios = traducidos
+        reg = BITACORA
+    with bloqueo(base):
+        path = reg_path(base, reg)
+        if not os.path.exists(path):
+            if esquema(reg) is None:
+                sys.exit(f"Registro desconocido '{reg}'. Disponibles: {', '.join(registros_disponibles())}")
+            sys.exit(f"No existe {legado or reg}.csv todavía: no hay filas que actualizar (usa `add`).")
+        header, rows, err = leer_seguro(path)
+        if err:
+            sys.exit(f"No pude leer {path} ({err}). Corre `expediente.py validar` y repáralo antes de actualizar.")
+        idcol = header[0] if header else ""
+        idx = next((i for i, r in enumerate(rows) if r and r[0].strip() == rid), None)
+        if idx is None or (tipo_legado and len(header) > 1 and "tipo" in header
+                           and rows[idx][header.index("tipo")].strip().lower() != tipo_legado):
+            existentes = [r[0] for r in rows if r and r[0].strip()]
+            sys.exit(f"{idcol or 'ID'}={rid} no existe en {legado or reg}.csv. "
+                     f"IDs actuales: {', '.join(existentes[-15:]) or 'ninguno'}")
+        fila = dict(zip(header, rows[idx] + [""] * (len(header) - len(rows[idx]))))
+        if idcol in cambios and cambios[idcol] != rid:
+            sys.exit(f"No se puede cambiar el ID ({idcol}) con `update`; crea una fila nueva con `add`.")
+        cambios.pop(idcol, None)
+        if reg == BITACORA:
+            extra = {k: v for k, v in cambios.items() if k not in header}
+            if extra or "datos" in cambios:
+                previos, e_ = datos_json(cambios.get("datos", fila.get("datos", "")))
+                if e_:
+                    sys.exit(f"bitacora: {e_}")
+                for k, v in extra.items():
+                    if v == "":
+                        previos.pop(k, None)
+                    else:
+                        previos[k] = v
+                cambios = {k: v for k, v in cambios.items() if k in header}
+                cambios["datos"] = json.dumps(previos, ensure_ascii=False, sort_keys=True) if previos else ""
+            if "tipo" in cambios:
+                cambios["tipo"] = (cambios["tipo"] or "nota").lower()
+        for k in cambios:
+            if k not in header:
+                sys.exit(f"Campo '{k}' no existe en {reg}. Columnas: {', '.join(header)}")
+        for col, v in cambios.items():
+            e_, a_ = validar_valor(reg, col, v)
+            if e_:
+                sys.exit(e_ + ".")
+            if a_:
+                avisar("AVISO: " + a_, file=sys.stderr)
+        if reg == "decisiones" and cambios.get("decision") and cambios["decision"].lower() not in DECISIONES_VALIDAS:
+            sys.exit(f"decision='{cambios['decision']}' no es válida. Usa Go, Hold, Recycle, Kill o no aplica.")
+        faltan = [c for c in OBLIGATORIOS.get(reg, []) if c in cambios and not cambios[c]]
+        if faltan:
+            sys.exit(f"No se puede vaciar un campo obligatorio de {legado or reg}: {', '.join(faltan)}.")
+        if confirmado and "estado" in header and "estado" not in cambios:
+            cambios["estado"] = "confirmado"
+        fila.update(cambios)
+        rows[idx] = [fila.get(c, "") for c in header]
+        escribir_atomico(path, csv_texto(header, rows), bom=tiene_bom(path))
+    _avisos_post(base, cambios, idcol, avisar)
+    return fila
+
+
+def _regs_con_estado(base):
+    rdir = os.path.join(exp_dir(base), "registros")
+    if not os.path.isdir(rdir):
+        return []
+    return [f[:-4] for f in sorted(os.listdir(rdir)) if f.endswith(".csv") and esquema(f[:-4]) is not None]
+
+
+def confirmar(base, ids=None, reg=None, todos=False):
+    """Pasa filas en estado 'propuesta-agente' a 'confirmado'.
+
+    Por IDs (`ids`), por registro (`reg`, también nombres antiguos de la bitácora) o todas (`todos`).
+    Devuelve la lista de (registro, id) confirmados.
+    """
+    ids = {i.strip() for i in (ids or []) if i and i.strip()}
+    if not ids and not reg and not todos:
+        sys.exit("Indica qué confirmar: IDs (p. ej. H-001 EV-002), --registro NOMBRE o --todos.")
+    tipo = None
+    if reg:
+        reg = reg.replace(".csv", "")
+        if reg in LEGADO:
+            tipo, reg = LEGADO[reg][0], BITACORA
+        elif esquema(reg) is None:
+            sys.exit(f"Registro desconocido '{reg}'. Disponibles: {', '.join(registros_disponibles())}")
+    hechos = []
+    with bloqueo(base):
+        for r in ([reg] if reg else _regs_con_estado(base)):
+            path = reg_path(base, r)
+            if not os.path.exists(path):
+                continue
+            header, rows, err = leer_seguro(path)
+            if err or "estado" not in header:
+                continue
+            ie = header.index("estado")
+            it = header.index("tipo") if (tipo and "tipo" in header) else None
+            cambio = False
+            for row in rows:
+                row.extend([""] * (len(header) - len(row)))
+                rid = row[0].strip()
+                if row[ie].strip() != "propuesta-agente":
+                    continue
+                if ids and rid not in ids:
+                    continue
+                if it is not None and row[it].strip().lower() != tipo:
+                    continue
+                row[ie] = "confirmado"
+                hechos.append((r, rid))
+                cambio = True
+            if cambio:
+                escribir_atomico(path, csv_texto(header, rows), bom=tiene_bom(path))
+    return hechos
 
 
 def migrar(base, avisar=print):
@@ -281,4 +421,4 @@ def nombre_legible(reg):
 
 
 __all__ = ["GITIGNORE_EXPEDIENTE", "asegurar_registro", "filas", "bitacora", "bitacora_a_legado", "ids_de", "siguiente_id",
-           "agregar", "migrar", "TIPO_A_LEGADO", "nombre_legible"]
+           "agregar", "actualizar", "confirmar", "migrar", "TIPO_A_LEGADO", "nombre_legible"]

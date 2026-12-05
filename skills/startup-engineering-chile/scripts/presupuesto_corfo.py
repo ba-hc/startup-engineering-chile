@@ -7,6 +7,7 @@
 
   presupuesto_corfo.py revisar --dir RUTA [--instrumento semilla_inicia] [--inicio AAAA-MM-DD] [--fin AAAA-MM-DD]
                                [--recupera-iva si|no|auto] [--tope-rrhh 0.5] [--tope-admin 0.1] [--mujeres]
+                               [--regiones] [--json]
   presupuesto_corfo.py tabla   --dir RUTA [--instrumento X] [--xlsx salida.xlsx]   # cuadro por cuenta para el formulario
 
 Revisa, gasto por gasto y en total:
@@ -25,6 +26,7 @@ PROBLEMA. No modifica el CSV: el fundador decide qué corregir.
 """
 import argparse
 import csv
+import json
 import os
 import sys
 
@@ -65,7 +67,7 @@ def contexto(a):
     else:
         recupera, origen = a.recupera_iva == "si", "--recupera-iva"
     mujeres = a.mujeres or perfil.get("mujeres", False)
-    return clave, inicio, fin, recupera, origen, mujeres
+    return clave, inicio, fin, recupera, origen, mujeres, getattr(a, "regiones", False)
 
 
 def cuadro(tot, por_cuenta):
@@ -78,21 +80,31 @@ def cuadro(tot, por_cuenta):
 
 def cmd_revisar(a):
     r, nota = reglas()
-    clave, inicio, fin, recupera, origen, mujeres = contexto(a)
+    clave, inicio, fin, recupera, origen, mujeres, regiones = contexto(a)
     inst = instrumento(r, clave)
     fs = filas(a)
-    res, tot, por_cuenta = revisar_presupuesto(fs, inst, inicio, fin, recupera, a.tope_rrhh, a.tope_admin, mujeres)
-    tope, cof = condiciones(inst, mujeres)
-    print(f"## Presupuesto vs {inst['nombre']}" + (" (variante mujeres)" if mujeres and inst.get("variante_mujeres") else ""))
+    res, tot, por_cuenta = revisar_presupuesto(fs, inst, inicio, fin, recupera, a.tope_rrhh, a.tope_admin, mujeres, regiones)
+    tope, cof = condiciones(inst, mujeres, regiones)
+    if not inicio:
+        res.append(("VERIFICAR", "sin fecha de inicio del proyecto: no pude revisar gastos previos (pasa --inicio)"))
+    n = sum(1 for e, _ in res if e == "PROBLEMA")
+    if a.json:
+        print(json.dumps({
+            "instrumento": clave, "nombre": inst["nombre"], "inicio": str(inicio) if inicio else None,
+            "fin": str(fin) if fin else None, "recupera_iva": recupera, "origen_iva": origen, "mujeres": bool(mujeres),
+            "regiones": bool(regiones), "tope_subsidio_CLP": tope, "cofinanciamiento_max": cof, "totales": tot,
+            "por_cuenta": por_cuenta, "resultados": [{"estado": e, "texto": t} for e, t in res], "problemas": n,
+            "nota": nota}, ensure_ascii=False, indent=2))
+        sys.exit(1 if n else 0)
+    variantes = [x for x, on, k in (("mujeres", mujeres, "variante_mujeres"), ("regiones", regiones, "variante_regiones"))
+                 if on and inst.get(k)]
+    print(f"## Presupuesto vs {inst['nombre']}" + (f" (variante {' + '.join(variantes)})" if variantes else ""))
     print(f"Período: {inicio or '[sin --inicio]'} a {fin or '[sin --fin]'} · IVA recuperable: {'sí' if recupera else 'no'} ({origen}) · "
           f"tope {clp(tope) if tope else 'según bases'} · cofinanciamiento máx. {f'{cof * 100:.0f}%' if cof else 'según bases'}\n")
     cuadro(tot, por_cuenta)
-    if not inicio:
-        res.append(("VERIFICAR", "sin fecha de inicio del proyecto: no pude revisar gastos previos (pasa --inicio)"))
     orden = {"PROBLEMA": 0, "AVISO": 1, "VERIFICAR": 2, "OK": 3}
     for est, txt in sorted(res, key=lambda x: orden.get(x[0], 9)):
         print(f"{SIMBOLO.get(est, '·')} {est}: {txt}")
-    n = sum(1 for e, _ in res if e == "PROBLEMA")
     print(f"\n{n} problema(s), {sum(1 for e, _ in res if e == 'AVISO')} aviso(s). {nota}")
     if n:
         print("No «pulas» un presupuesto con problemas: corrige montos, fechas o partidas antes de subirlo.")
@@ -101,9 +113,9 @@ def cmd_revisar(a):
 
 def cmd_tabla(a):
     r, _ = reglas()
-    clave, inicio, fin, recupera, _, mujeres = contexto(a)
+    clave, inicio, fin, recupera, _, mujeres, regiones = contexto(a)
     inst = instrumento(r, clave)
-    _, tot, por_cuenta = revisar_presupuesto(filas(a), inst, inicio, fin, recupera, mujeres=mujeres)
+    _, tot, por_cuenta = revisar_presupuesto(filas(a), inst, inicio, fin, recupera, mujeres=mujeres, regiones=regiones)
     print(f"## Cuadro de presupuesto — {inst['nombre']}\n")
     cuadro(tot, por_cuenta)
     if a.xlsx:
@@ -128,9 +140,11 @@ def main(argv=None):
         p.add_argument("--fin")
         p.add_argument("--recupera-iva", choices=["si", "no", "auto"], default="auto")
         p.add_argument("--mujeres", action="store_true", help="aplica la variante para empresas lideradas por mujeres")
+        p.add_argument("--regiones", action="store_true", help="aplica la variante para domicilio y actividad fuera de la RM")
         if nombre == "revisar":
             p.add_argument("--tope-rrhh", type=float, help="tope de RR.HH. del llamado como fracción (0.5 = 50%%)")
             p.add_argument("--tope-admin", type=float, help="tope de administración del llamado como fracción")
+            p.add_argument("--json", action="store_true", help="salida JSON (para otras herramientas)")
         else:
             p.add_argument("--xlsx")
         p.set_defaults(f=fn)

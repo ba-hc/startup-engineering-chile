@@ -7,8 +7,9 @@
 
   fondos_lint.py instrumentos                                   # lista instrumentos y fecha de verificación
   fondos_lint.py elegibilidad --instrumento semilla_inicia --tipo juridica|natural
-                              [--meses-inicio N] [--ventas-12m CLP] [--ventas-solucion CLP]
-  fondos_lint.py presupuesto  --instrumento X (--dir RUTA | --csv rendiciones.csv)   # versión completa: presupuesto_corfo.py
+                              [--meses-inicio N] [--ventas-12m CLP] [--ventas-solucion CLP] [--uf 39000] [--mujeres]
+  fondos_lint.py presupuesto  --instrumento X (--dir RUTA | --csv rendiciones.csv) [--inicio AAAA-MM-DD] [--fin AAAA-MM-DD]
+                              [--recupera-iva] [--mujeres] [--regiones]     # versión completa: presupuesto_corfo.py
   fondos_lint.py rendiciones  (--dir RUTA | --csv rendiciones.csv) --inicio AAAA-MM-DD --fin AAAA-MM-DD
   fondos_lint.py coherencia   --marco documentos/TPL-106_marco_logico_y_gantt.md (--dir RUTA | --csv ...)
   fondos_lint.py caracteres   respuestas.md [--max-defecto N]
@@ -27,8 +28,8 @@ import sys
 import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from core.fondos import (NO_FINANCIABLES, clp, evaluar_elegibilidad, fecha, instrumento, num, reglas,  # noqa: E402,F401
-                         revisar_presupuesto)
+from core.fondos import (NO_FINANCIABLES, clp, condiciones, evaluar_elegibilidad, fecha, instrumento, num,  # noqa: E402,F401
+                         reglas, revisar_presupuesto)
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -65,8 +66,15 @@ def cmd_instrumentos(a):
 def cmd_elegibilidad(a):
     r, nota = reglas()
     i = instrumento(r, a.instrumento)
-    res = evaluar_elegibilidad(i, a.tipo, a.meses_inicio, a.ventas_12m, a.ventas_solucion, getattr(a, "trl", None))
-    print(f"## {i['nombre']} — fuente: {i.get('fuente', '')}\n")
+    res = evaluar_elegibilidad(i, a.tipo, a.meses_inicio, a.ventas_12m, a.ventas_solucion, getattr(a, "trl", None),
+                               getattr(a, "uf", None))
+    mujeres = getattr(a, "mujeres", False)
+    if ("mujeres" in a.instrumento or a.instrumento == "sercotec_abeja_emprende") and not mujeres:
+        res.insert(0, ("NO CUMPLE", "solo para emprendimientos liderados por mujeres (usa --mujeres si aplica)"))
+    tope, cof = condiciones(i, mujeres)
+    print(f"## {i['nombre']} — fuente: {i.get('fuente', '')}")
+    print(f"Tope {clp(tope) if tope else 'según bases'} · cofinanciamiento máx. {f'{cof * 100:.0f}%' if cof else 'según bases'}"
+          + (" (variante mujeres)" if mujeres and i.get("variante_mujeres") else "") + "\n")
     salida(res, nota)
 
 
@@ -76,7 +84,11 @@ def cmd_presupuesto(a):
     filas = filas_rendicion(a)
     if not filas:
         sys.exit("rendiciones.csv no tiene filas.")
-    res, tot, por_cuenta = revisar_presupuesto(filas, i)
+    ini = fecha(a.inicio) if a.inicio else None
+    fin = fecha(a.fin) if a.fin else None
+    if (a.inicio and not ini) or (a.fin and not fin):
+        sys.exit("--inicio y --fin deben ser AAAA-MM-DD.")
+    res, tot, por_cuenta = revisar_presupuesto(filas, i, ini, fin, a.recupera_iva, mujeres=a.mujeres, regiones=a.regiones)
     print(f"## Presupuesto vs {i['nombre']}\n")
     print("| Cuenta | Monto | % |\n|---|---|---|")
     for c, v in sorted(por_cuenta.items(), key=lambda x: -x[1]["total"]):
@@ -209,11 +221,16 @@ def main(argv=None):
     p = sp.add_parser("elegibilidad"); p.add_argument("--instrumento", required=True)
     p.add_argument("--tipo", required=True, choices=["natural", "juridica"]); p.add_argument("--meses-inicio", type=float)
     p.add_argument("--ventas-12m", type=float); p.add_argument("--ventas-solucion", type=float); p.add_argument("--trl", type=int)
+    p.add_argument("--uf", type=float, help="valor de la UF para reglas en UF (indicadores_cl.py uf)")
+    p.add_argument("--mujeres", action="store_true", help="liderada por mujeres (aplica la variante del instrumento)")
     p.set_defaults(f=cmd_elegibilidad)
     for nombre, fn in (("presupuesto", cmd_presupuesto), ("rendiciones", cmd_rendiciones), ("coherencia", cmd_coherencia)):
         p = sp.add_parser(nombre); p.add_argument("--dir"); p.add_argument("--csv")
         if nombre == "presupuesto":
             p.add_argument("--instrumento", required=True)
+            p.add_argument("--inicio"); p.add_argument("--fin")
+            p.add_argument("--recupera-iva", action="store_true", help="la empresa recupera el IVA como crédito fiscal")
+            p.add_argument("--mujeres", action="store_true"); p.add_argument("--regiones", action="store_true")
         if nombre == "rendiciones":
             p.add_argument("--inicio", required=True); p.add_argument("--fin", required=True)
         if nombre == "coherencia":

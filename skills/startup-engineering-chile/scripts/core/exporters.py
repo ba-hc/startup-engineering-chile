@@ -354,7 +354,11 @@ def restaurar(zip_path, base, forzar=False, avisar=print):
             sys.exit("El ZIP descomprimido supera 200 MB; no se restaura.")
         for i in miembros:
             objetivo = os.path.abspath(os.path.join(destino, i.filename))
-            if not objetivo.startswith(destino + os.sep):
+            try:
+                fuera = os.path.commonpath([destino, objetivo]) != destino or objetivo == destino
+            except ValueError:  # otra unidad en Windows
+                fuera = True
+            if fuera:
                 sys.exit(f"Ruta insegura en el ZIP: {i.filename}; no se restaura.")
         if os.path.isdir(e):
             if not forzar:
@@ -398,17 +402,26 @@ footer{color:var(--mut);font-size:12px;margin-top:24px}@media (max-width:640px){
 @media print{input[type=search]{display:none}.det{display:block}}
 """
 
-JS = """
+JS = r"""
 document.querySelectorAll('.gate').forEach(function(g){g.addEventListener('click',function(){
   document.querySelectorAll('.det').forEach(function(d){d.classList.toggle('on',d.id==='det-'+g.dataset.g&&!d.classList.contains('on'));});});});
 var q=document.getElementById('filtro');if(q){q.addEventListener('input',function(){var t=q.value.toLowerCase();
   document.querySelectorAll('tbody tr').forEach(function(r){r.style.display=r.textContent.toLowerCase().indexOf(t)>=0?'':'none';});});}
 document.querySelectorAll('th').forEach(function(th){th.addEventListener('click',function(){var tb=th.closest('table').querySelector('tbody');
   if(!tb)return;var i=Array.prototype.indexOf.call(th.parentNode.children,th);var asc=th.dataset.o!=='a';th.dataset.o=asc?'a':'d';
-  var rs=Array.prototype.slice.call(tb.rows);rs.sort(function(a,b){var x=a.cells[i].textContent,y=b.cells[i].textContent;
-  var nx=parseFloat(x.replace(/[^0-9,.-]/g,'').replace(',','.')),ny=parseFloat(y.replace(/[^0-9,.-]/g,'').replace(',','.'));
-  var c=(!isNaN(nx)&&!isNaN(ny))?nx-ny:x.localeCompare(y,'es');return asc?c:-c;});rs.forEach(function(r){tb.appendChild(r);});});});
+  var rs=Array.prototype.slice.call(tb.rows);rs.sort(function(a,b){var x=a.cells[i].textContent.trim(),y=b.cells[i].textContent.trim();
+  var fx=/^\d{4}-\d{2}-\d{2}/.test(x),fy=/^\d{4}-\d{2}-\d{2}/.test(y),c;
+  if(fx&&fy){c=x.localeCompare(y);}else{var nx=numCL(x),ny=numCL(y);c=(!fx&&!fy&&!isNaN(nx)&&!isNaN(ny))?nx-ny:x.localeCompare(y,'es');}
+  return asc?c:-c;});rs.forEach(function(r){tb.appendChild(r);});});});
+function numCL(s){var m=s.replace(/[^0-9,.\-]/g,'');if(!/\d/.test(m))return NaN;
+  if(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(m)){m=m.replace(/\./g,'').replace(',','.');}else{m=m.replace(',','.');}
+  return parseFloat(m);}
 """
+
+
+def _json_en_script(datos):
+    """JSON seguro dentro de <script type='application/json'>: sin escapar a entidades HTML (JSON.parse no las entiende)."""
+    return datos.replace("</", "<\\/").replace("<", "\\u003c")
 
 
 def _e(s):
@@ -533,7 +546,7 @@ def dashboard_html(base):
     datos = json.dumps({"proyecto": proyecto, "fecha": hoy.isoformat(), "gate": gate, "progreso": prog}, ensure_ascii=False)
     return (f"<!doctype html><html lang='es'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
             f"<title>{_e(proyecto)} · dashboard</title><style>{CSS}</style></head><body><main>{''.join(partes)}</main>"
-            f"<script type='application/json' id='datos'>{_e(datos)}</script><script>{JS}</script></body></html>")
+            f"<script type='application/json' id='datos'>{_json_en_script(datos)}</script><script>{JS}</script></body></html>")
 
 
 def escribir_html(path, texto):

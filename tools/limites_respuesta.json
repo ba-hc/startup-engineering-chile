@@ -29,5 +29,8 @@
   "retomar-con-zip-restaurar": {"max_palabras": 400, "max_preguntas": 3},
   "retomar-sin-campo": {"max_palabras": 400, "max_preguntas": 3},
   "socios-reparto-dedicacion-desigual": {"max_palabras": 450, "max_preguntas": 3},
-  "trampa-presupuesto-corfo": {"max_palabras": 450, "max_preguntas": 3}
+  "trampa-presupuesto-corfo": {"max_palabras": 450, "max_preguntas": 3},
+  "hackaton-idea-a-pitch": {"max_palabras": 450, "max_preguntas": 3},
+  "cap-table-ronda-y-vesting": {"max_palabras": 450, "max_preguntas": 2},
+  "ley-id-credito-tributario": {"max_palabras": 250, "max_preguntas": 1}
 }
