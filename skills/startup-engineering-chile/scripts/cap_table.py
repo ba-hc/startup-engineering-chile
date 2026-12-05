@@ -8,6 +8,7 @@
   cap_table.py init    --dir RUTA --fundadores "Ana:60,Beto:40" [--acciones 10000000] [--pool 10]
                        [--vesting 48 --cliff 12 --inicio-vesting AAAA-MM-DD]
   cap_table.py emitir  --dir RUTA --titular "Ángel 1" --acciones 250000 [--clase comun|preferente|pool] [--monto CLP]
+                       [--vesting 48 --cliff 12 --inicio-vesting AAAA-MM-DD]
   cap_table.py safe    --dir RUTA --titular "Fondo X" --monto 50000000 [--cap 1500000000] [--descuento 20]
   cap_table.py ver     --dir RUTA [--fecha AAAA-MM-DD]      # % emitido y fully diluted, acciones consolidadas (vesting)
   cap_table.py ronda   --dir RUTA --pre 2000000000 --inversion 500000000 [--pool-post 10]
@@ -22,6 +23,7 @@ import argparse
 import datetime as dt
 import io
 import os
+import re
 import sys
 from contextlib import redirect_stdout
 
@@ -55,8 +57,16 @@ def guardar(base, filas):
 
 
 def n(v):
+    """Número desde el CSV: '1.200.000' y '1.200.000,50' (miles chilenos), '12,5', '50000000.0' o '12.5' (punto decimal)."""
+    if v in ("", None):
+        return 0.0
+    s = str(v).strip().replace("$", "").replace(" ", "")
+    if re.fullmatch(r"-?\d{1,3}(\.\d{3})+(,\d+)?", s):
+        s = s.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"-?\d+,\d+", s):
+        s = s.replace(",", ".")
     try:
-        return float(str(v).replace(".", "").replace(",", ".")) if v not in ("", None) else 0.0
+        return float(s)
     except ValueError:
         return 0.0
 
@@ -72,7 +82,7 @@ def pct(x):
 def consolidadas(f, hoy):
     """Acciones consolidadas (vested) a la fecha según vesting y cliff."""
     acc, vest, cliff = n(f["acciones"]), int(n(f.get("vesting_meses"))), int(n(f.get("cliff_meses")))
-    if not vest or f.get("clase") != "comun":
+    if not vest or f.get("clase") == "safe":
         return acc
     try:
         ini = dt.date.fromisoformat(f.get("inicio_vesting", "")[:10])
@@ -111,8 +121,11 @@ def cmd_init(a):
 
 def cmd_emitir(a):
     filas = cargar(a.dir)
-    filas.append({"titular": a.titular, "clase": a.clase, "acciones": f"{a.acciones:.0f}", "monto_CLP": f"{a.monto or ''}",
-                  "fecha": dt.date.today().isoformat(), "nota": a.nota or ""})
+    hoy = dt.date.today().isoformat()
+    filas.append({"titular": a.titular, "clase": a.clase, "acciones": f"{a.acciones:.0f}",
+                  "monto_CLP": f"{a.monto:.0f}" if a.monto is not None else "", "fecha": hoy,
+                  "vesting_meses": str(a.vesting or ""), "cliff_meses": str(a.cliff or ""),
+                  "inicio_vesting": a.inicio_vesting or (hoy if a.vesting else ""), "nota": a.nota or ""})
     guardar(a.dir, filas)
     cmd_ver(a)
 
@@ -162,10 +175,11 @@ def cmd_ronda(a):
     if not comunes:
         sys.exit("La cap table no tiene accionistas.")
     args = ["dilucion", "--fundadores", ",".join(f"{f['titular'].replace(',', ' ').replace(':', ' ')}:{n(f['acciones']):.0f}" for f in comunes),
-            "--pool", f"{100 * pool / tot:.6f}", "--pre", str(a.pre), "--inversion", str(a.inversion), "--pool-post", str(a.pool_post)]
+            "--pool", f"{100 * pool / tot:.6f}", "--pre", str(a.pre), "--inversion", str(a.inversion), "--pool-post", str(a.pool_post),
+            "--acciones-base", f"{tot:.0f}"]
     for f in filas:
         if f["clase"] == "safe":
-            args += ["--safe", f"{n(f['monto_CLP']):.0f}:{n(f['cap_CLP']):.0f}:{n(f['descuento_pct']):g}"]
+            args += ["--safe", f"{f['titular'].replace('|', ' ')}|{n(f['monto_CLP']):.0f}:{n(f['cap_CLP']):.0f}:{n(f['descuento_pct']):g}"]
     buf = io.StringIO()
     with redirect_stdout(buf):
         finanzas.main(args)
@@ -195,7 +209,9 @@ def main(argv=None):
     p.add_argument("--forzar", action="store_true"); p.set_defaults(f=cmd_init)
     p = sp.add_parser("emitir"); p.add_argument("--dir", default="."); p.add_argument("--titular", required=True)
     p.add_argument("--acciones", type=float, required=True); p.add_argument("--clase", default="comun", choices=["comun", "preferente", "pool"])
-    p.add_argument("--monto", type=float); p.add_argument("--nota"); p.set_defaults(f=cmd_emitir)
+    p.add_argument("--monto", type=float); p.add_argument("--nota")
+    p.add_argument("--vesting", type=int); p.add_argument("--cliff", type=int); p.add_argument("--inicio-vesting")
+    p.set_defaults(f=cmd_emitir)
     p = sp.add_parser("safe"); p.add_argument("--dir", default="."); p.add_argument("--titular", required=True)
     p.add_argument("--monto", type=float, required=True); p.add_argument("--cap", type=float); p.add_argument("--descuento", type=float)
     p.set_defaults(f=cmd_safe)

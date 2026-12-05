@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: cap-table-ronda-y-vesting
+expected_outcome: |
+  Calcula con script (cap_table.py init/safe/ronda/ver, o finanzas.py dilucion) y muestra supuestos: el SAFE convierte al menor precio por acción entre el del cap y el de la ronda con 20% de descuento, comparado por acción y no por valorización a secas (con el pool y el SAFE dentro del pre-money, la ronda queda a ≈168,75 CLP/acción y el descuento, ≈135 CLP, gana al cap; ≈2,5% post-ronda); presenta la tabla post-ronda (≈ Ana 40,5%, Beto 27%, SAFE 2,5%, pool 10%, fondo 20%) y explica que el pool creado antes de la ronda diluye solo a los existentes; calcula las acciones consolidadas de Beto a la fecha (vesting 4 años con cliff de 1 año desde 2025-03-01: ~21 de 48 meses a diciembre de 2026) y qué pasa con las no consolidadas según el pacto. Aclara que es orientación educativa y que el term sheet y el pacto los revisa un abogado.

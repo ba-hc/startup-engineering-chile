@@ -169,6 +169,55 @@
                   ],
                   "minimum": 0,
                   "maximum": 1
+                },
+                "aporte_pecuniario_min": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "variante_regiones": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "tope_subsidio_CLP": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "cofinanciamiento_max": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "aporte_pecuniario_min": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "convocatoria": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "estado": {
+                  "enum": [
+                    "abierta",
+                    "cerrada",
+                    "por_abrir",
+                    "permanente",
+                    "regional"
+                  ]
+                },
+                "cierre": {
+                  "type": "string"
+                },
+                "nota": {
+                  "type": "string"
                 }
               }
             },

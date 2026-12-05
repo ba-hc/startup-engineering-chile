@@ -37,8 +37,9 @@ CARPETAS = [
                       ("Certificado de vigencia y poderes", r"vigencia|poder", "tras term sheet")]),
     ("2_capital", [("Cap table", r"TPL-091|cap_table", "todos"),
                    ("SAFE, notas, opciones o term sheet", r"TPL-109|safe|term_sheet|opcion", "tras term sheet")]),
-    ("3_propiedad_intelectual", [("Cesiones de PI de socios y freelancers", r"cesi[oó]n|propiedad_intelectual|TPL-095", "tras term sheet"),
-                                 ("Marcas y dominios", r"inapi|marca|dominio", "todos")]),
+    ("3_propiedad_intelectual", [("Cesiones de PI de socios y freelancers", r"cesi[oó]n|propiedad_intelectual|TPL-096", "tras term sheet"),
+                                 ("Marcas y dominios", r"inapi|marca|dominio", "todos"),
+                                 ("NDA / confidencialidad", r"TPL-111|nda|confidencialidad", "tras term sheet")]),
     ("4_comercial", [("Contratos y órdenes de compra", r"contrato|orden_de_compra|\bOC\b", "solo abogados"),
                      ("Cartas de intención", r"TPL-110|carta_de_intencion|\bLOI\b", "tras term sheet"),
                      ("Pipeline de cuentas", r"cuentas_y_pipeline|TPL-083", "tras term sheet"),
@@ -50,12 +51,14 @@ CARPETAS = [
                    ("Certificado de cotizaciones", r"cotizacion|previred", "tras term sheet")]),
     ("7_producto_y_datos", [("Checklist Ley 21.719 / seguridad", r"TPL-097|privacidad|seguridad", "todos"),
                             ("Dashboard y métricas", r"dashboard|TPL-080|cohort", "todos"),
-                            ("One-pager y deck", r"one_pager|deck", "todos")]),
-    ("8_subsidios", [("Convenios y rendiciones de fondos", r"rendiciones|convenio|TPL-105|TPL-106", "tras term sheet")]),
+                            ("One-pager y deck", r"one_pager|deck|pitch_deck|guion_pitch", "todos")]),
+    ("8_subsidios", [("Convenios y rendiciones de fondos", r"rendiciones|convenio|TPL-105|TPL-106|TPL-104|funding_dossier",
+                      "tras term sheet")]),
     ("9_contingencias", [("Juicios, reclamos, deudas y garantías", r"juicio|reclamo|contingencia|garant", "solo abogados")]),
 ]
 EXCLUIR = re.compile(r"(^|[\\/])(investigacion[\\/]notas|\.lock|.*\.bak|.*\.tmp)|entrevistas\.csv$|bitacora\.csv$|dataroom", re.I)
-CIFRA = re.compile(r"(\$\s?\d|\d[\d.,]*\s?(%|clientes|usuarios|MRR|ARR|UF|millones|M\b))", re.I)
+# "M" y "MM" solo en mayúscula (millones); "5 m" (metros) o "3 mm" no cuentan como cifra.
+CIFRA = re.compile(r"(\$\s?\d|\d[\d.,]*\s?((?i:%|clientes|usuarios|MRR|ARR|UF|millones)|MM\b|M\b))")
 MARCA = re.compile(r"EV-\d+|\[SIN RESPALDO\]|\[FALTA EVIDENCIA\]|supuesto|hipot", re.I)
 
 
@@ -87,7 +90,8 @@ def cifras_sin_respaldo(base):
     ev = {d.get("evidence_id", "") for d in filas(base, "evidencias")}
     out = []
     for rel, p in archivos(base):
-        if not re.search(r"one_pager|deck|pitch|TPL-04[0-9]_.*pitch", os.path.basename(rel), re.I) or not rel.endswith(".md"):
+        if not re.search(r"one_pager|deck|pitch|pitch_deck|guion_pitch|TPL-04[0-9]_.*pitch", os.path.basename(rel), re.I) \
+                or not rel.endswith(".md"):
             continue
         with open(p, encoding="utf-8-sig", errors="replace") as fh:
             for i, linea in enumerate(fh, 1):
@@ -135,10 +139,15 @@ def cmd_armar(a):
         if not hits:
             indice.append(f"| {carpeta} | {nombre} | **FALTA** | {acceso} |")
         for rel, p in hits:
-            dst = os.path.join(destino, carpeta, os.path.basename(p))
-            shutil.copy2(p, dst)
+            nombre_dst = os.path.basename(p)
+            raiz, ext = os.path.splitext(nombre_dst)
+            k = 2
+            while os.path.exists(os.path.join(destino, carpeta, nombre_dst)):  # mismo nombre desde otra subcarpeta
+                nombre_dst = f"{raiz}_{k}{ext}"
+                k += 1
+            shutil.copy2(p, os.path.join(destino, carpeta, nombre_dst))
             n += 1
-            indice.append(f"| {carpeta} | {nombre} | {carpeta}/{os.path.basename(p)} | {acceso} |")
+            indice.append(f"| {carpeta} | {nombre} | {carpeta}/{nombre_dst} | {acceso} |")
             if p.endswith((".md", ".csv", ".txt", ".html")):
                 with open(p, encoding="utf-8-sig", errors="replace") as fh:
                     hallado = buscar_pii(fh.read())

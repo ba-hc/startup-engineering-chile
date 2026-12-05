@@ -10,13 +10,18 @@ proyecto: `onboarding` (3 preguntas) o `init`.
 
 Uso (--dir es la carpeta del proyecto; el expediente vive en RUTA/expediente/):
   expediente.py onboarding --dir RUTA --proyecto "Nombre" --problema "..." --evidencia "..." --situacion "..." --objetivo "..."
-                          # crea 00_estado.md, asigna gate y propone una misión de 7 días
-  expediente.py init     --dir RUTA --proyecto "Nombre" [--modo empezar|pulir|complementar] [--nivel sprint|completo] [--track T]
-  expediente.py doctor   [--dir RUTA]              # Python, permisos, skill, datos vigentes, internet
-  expediente.py estado   --dir RUTA                # ruta, misión, acciones vencidas, hipótesis estancadas
-  expediente.py gate     [--gate G1] --dir RUTA    # chequeos deterministas del gate contra los registros
+                          [--modo hackaton]   # crea 00_estado.md, asigna gate y propone una misión de 7 días (hackatón: 48 h)
+  expediente.py init     --dir RUTA --proyecto "Nombre" [--modo empezar|pulir|complementar|hackaton] [--nivel sprint|completo]
+                          [--track T]
+  expediente.py doctor   [--dir RUTA] [--sin-red]  # Python, permisos, skill, datos vigentes, internet
+  expediente.py estado   --dir RUTA [--json]       # ruta, misión, acciones vencidas, hipótesis estancadas
+  expediente.py gate     [--gate G1] --dir RUTA [--json]   # chequeos deterministas del gate contra los registros
   expediente.py add      REGISTRO campo=valor ... --dir RUTA [--confirmado] [--forzar]
                           # REGISTRO: núcleo, rendiciones, bitacora o un nombre antiguo (riesgos, indicadores, ...)
+  expediente.py update   REGISTRO ID campo=valor ... --dir RUTA [--confirmado]   # corrige una fila existente
+  expediente.py confirmar [ID ...] [--registro R] [--todos] --dir RUTA          # propuesta-agente → confirmado
+  expediente.py set-estado --dir RUTA [--gate G2] [--mision "..."] [--vence AAAA-MM-DD] [--criterio "..."]
+                          [--estado-mision cumplida] [--numero "CAC=300000"] [--ruta "G1=Go"] [--bitacora "qué se hizo"]
   expediente.py ver      REGISTRO --dir RUTA [--ultimos N] [--columnas a,b]
   expediente.py validar  --dir RUTA                # esquema, tipos (fechas, CLP/UF/USD), IDs y referencias
   expediente.py migrar   --dir RUTA                # pasa un expediente v1/v2 al esquema v3 (bitácora)
@@ -55,16 +60,16 @@ from core.storage import (bloqueo, campo, csv_texto, escribir_atomico, escribir_
                           tiene_bom)
 from core.schemas import (BITACORA, LEGADO, NUCLEO, PREFIJOS, buscar_pii, es_numero, esquema, fecha_iso,  # noqa: E402,F401
                           parse_monto, registros_disponibles, validar)
-from core.registros import (GITIGNORE_EXPEDIENTE, agregar, asegurar_registro, bitacora, filas, ids_de, migrar,  # noqa: E402,F401
-                            siguiente_id)
-from core.estado import (acciones, gate_actual_de, hipotesis_estancadas, inferir_gate, mision, numeros_clave,  # noqa: E402,F401
-                         texto_estado)
+from core.registros import (GITIGNORE_EXPEDIENTE, actualizar, agregar, asegurar_registro, bitacora, confirmar,  # noqa: E402,F401
+                            filas, ids_de, migrar, siguiente_id)
+from core.estado import (acciones, actualizar_estado, gate_actual_de, hipotesis_estancadas, inferir_gate, mision,  # noqa: E402,F401
+                         numeros_clave, texto_estado)
 from core.gates import evaluar_gate, lineas_umbral, progreso, umbrales_data  # noqa: E402,F401
 from core.plantillas import catalogo, catalogo_fila, contar_troncales, esqueleto_plantilla, slug, template_path  # noqa: E402,F401
 from core.busqueda import CATALOGOS, buscar, buscar_fuente, filas_catalogo  # noqa: E402,F401
 from core import exporters  # noqa: E402
 
-MIN_TRONCALES = 40
+MIN_TRONCALES = 41
 
 # Misión de 7 días sugerida según el gate asignado en el onboarding: (misión, cómo sabremos que se cumplió)
 MISIONES = {
@@ -79,6 +84,10 @@ MISIONES = {
     "G7": ("Medir CAC, churn y ciclo de venta con las ventas reales de los últimos 3 meses",
            "Números clave de 00_estado.md completos desde datos, no supuestos"),
 }
+# Modo hackatón: sprint de 48 h en vez de misión de 7 días.
+MISION_HACKATON = ("Sprint de 48 h: validar el problema con 5 personas del segmento, construir una demo mínima y preparar el pitch "
+                   "con la evidencia conseguida (sin inventar cifras)",
+                   "5 conversaciones registradas, demo que funciona en vivo y pitch de 3 minutos con 1 dato de evidencia propia")
 FONDO = re.compile(r"corfo|semilla|anid|startup ciencia|startup ctci|sercotec|fondo|subsidio|capital abeja|start-?up chile", re.I)
 
 
@@ -130,12 +139,16 @@ def cmd_doctor(a):
                   "dilo al usuario, corre actualizar_parametros.py y verifica en la fuente antes de afirmar cifras o reglas")
         else:
             linea("OK", f"{nombre}: verificado el {ver}")
-    try:
-        urllib.request.urlopen(urllib.request.Request("https://mindicador.cl/api", headers={"User-Agent": "sec-doctor"}), timeout=4).read(64)
-        linea("OK", "API de indicadores (mindicador.cl) responde")
-    except Exception:
-        linea("INFO", "Sin internet o mindicador.cl no responde (opcional)",
-              "indicadores_cl.py usará la caché o los valores de respaldo con su fecha; o pasa --uf/--utm a finanzas.py")
+    if getattr(a, "sin_red", False):
+        linea("INFO", "Chequeo de internet omitido (--sin-red)")
+    else:
+        try:
+            urllib.request.urlopen(urllib.request.Request("https://mindicador.cl/api", headers={"User-Agent": "sec-doctor"}),
+                                   timeout=4).read(64)
+            linea("OK", "API de indicadores (mindicador.cl) responde")
+        except Exception:
+            linea("INFO", "Sin internet o mindicador.cl no responde (opcional)",
+                  "indicadores_cl.py usará la caché o los valores de respaldo con su fecha; o pasa --uf/--utm a finanzas.py")
     if os.path.isdir(exp_dir(a.dir)):
         m = leer_manifest(a.dir) or {}
         sv = m.get("schema_version", 1)
@@ -181,9 +194,13 @@ def cmd_init(a):
 
 def cmd_onboarding(a):
     """Wizard de 3 preguntas → 00_estado.md con gate asignado y una misión de 7 días."""
+    est = estado_path(a.dir)
+    if os.path.exists(est):
+        sys.exit(f"Ya existe {est}: no se sobrescribe. Usa `estado` para retomar o edita el perfil a mano.")
     gate = (a.gate or inferir_gate(a.evidencia)).upper()
-    mis, criterio = MISIONES.get(gate, MISIONES["G0"])
-    vence = (dt.date.today() + dt.timedelta(days=7)).isoformat()
+    hackaton = a.modo == "hackaton"
+    mis, criterio = MISION_HACKATON if hackaton else MISIONES.get(gate, MISIONES["G0"])
+    vence = (dt.date.today() + dt.timedelta(days=2 if hackaton else 7)).isoformat()
     txt = texto_estado(a.proyecto, a.modo, a.nivel, frase=a.problema, evidencia=a.evidencia, situacion=a.situacion,
                        objetivo=a.objetivo, gate=gate, mision=mis, vence=vence, criterio=criterio,
                        primera="Onboarding (3 preguntas): gate y misión asignados")
@@ -192,7 +209,7 @@ def cmd_onboarding(a):
         sys.exit(f"Ya existe {est}: no se sobrescribe. Usa `estado` para retomar o edita el perfil a mano.")
     print(f"Creado {est}")
     print(f"Gate asignado: {gate} ({dict((g, n) for g, n, _ in GATES)[gate]}) — según la evidencia declarada; ajústalo si no calza.")
-    print(f"Misión de 7 días (vence {vence}): {mis}")
+    print(f"{'Sprint de hackatón 48 h' if hackaton else 'Misión de 7 días'} (vence {vence}): {mis}")
     print(f"Cómo sabremos que se cumplió: {criterio}")
     if FONDO.search(a.objetivo or ""):
         print("Objetivo con fondos: corre `fondos_matcher.py --dir <carpeta>` para ver a qué instrumentos calza y qué filtros duros no cumple.")
@@ -200,12 +217,49 @@ def cmd_onboarding(a):
         print("Situación societaria a revisar: ver references/flujos/flip_societario.md y el filtro de persona jurídica del fondo.")
 
 
+def _estado_json(a, txt, hoy):
+    gate = gate_actual_de(a.dir)
+    ruta = []
+    for l in seccion(txt, "Ruta").splitlines():
+        if not l.startswith("|") or re.match(r"^\|\s*(Gate\b|-)", l):
+            continue
+        c = [x.strip() for x in l.strip().strip("|").split("|")] + ["", "", "", ""]
+        ruta.append({"gate": c[0], "estado": c[1], "evidencia": c[2], "mueve": c[3]})
+    pend, vencidas = acciones(txt, hoy)
+    m = leer_manifest(a.dir) or {}
+    regs = {}
+    rdir = os.path.join(exp_dir(a.dir), "registros")
+    if os.path.isdir(rdir):
+        for f in sorted(os.listdir(rdir)):
+            if f.endswith(".csv"):
+                h, rows, err = leer_seguro(os.path.join(rdir, f))
+                prop = 0
+                if not err and "estado" in h:
+                    i = h.index("estado")
+                    prop = sum(1 for r in rows if len(r) > i and r[i] == "propuesta-agente")
+                regs[f[:-4]] = {"filas": None if err else len(rows), "por_confirmar": prop, "error": err}
+    ev = evaluar_gate(a.dir, gate) if gate else []
+    return {
+        "proyecto": nombre_proyecto(a.dir), "fecha": hoy.isoformat(), "schema_version": m.get("schema_version", 1),
+        "gate_actual": gate, "ruta": ruta, "chequeos_gate": ev, "mision": mision(txt, hoy),
+        "acciones_abiertas": [{"accion": x, "responsable": r, "vence": f} for x, r, f in pend],
+        "acciones_vencidas": [{"accion": x, "responsable": r, "vence": f} for x, r, f in vencidas],
+        "hipotesis_estancadas": [{"id": h, "texto": t, "dias": d} for h, t, d in hipotesis_estancadas(a.dir, hoy)],
+        "numeros_clave": numeros_clave(txt), "registros": regs, "siguiente": SIGUIENTE.get(gate) if gate else None}
+
+
 def cmd_estado(a):
     txt = leer_estado(a.dir)
     if not txt:
-        print("SIN_EXPEDIENTE: no hay expediente en esta carpeta (modo Express).")
+        if getattr(a, "json", False):
+            print(json.dumps({"expediente": False}, ensure_ascii=False))
+        else:
+            print("SIN_EXPEDIENTE: no hay expediente en esta carpeta (modo Express).")
         return
     hoy = dt.date.today()
+    if getattr(a, "json", False):
+        print(json.dumps(dict(expediente=True, **_estado_json(a, txt, hoy)), ensure_ascii=False, indent=2, default=str))
+        return
     print(f"# Estado del expediente — {nombre_proyecto(a.dir)} — {hoy.isoformat()}\n")
     m = leer_manifest(a.dir) or {}
     if m.get("schema_version", 1) < SCHEMA_VERSION or m.get("corrupto"):
@@ -230,7 +284,7 @@ def cmd_estado(a):
         print("## Misión de 7 días" + (" — ⚠ VENCIDA" if mi["vencida"] else ""))
         print(f"- {mi['mision']}\n- Vence: {mi['vence'] or '?'} · Estado: {mi['estado'] or 'abierta'}\n- Criterio: {mi['criterio']}\n")
     trabajo = seccion(txt, "Trabajo de campo pendiente")
-    if trabajo and re.search(r":\*\*\s*\S", trabajo):
+    if trabajo and re.search(r":\*\*[ \t]*\S", trabajo):
         print("## Trabajo de campo pendiente\n" + trabajo + "\n")
     pend, vencidas = acciones(txt, hoy)
     if vencidas:
@@ -301,6 +355,12 @@ def cmd_gate(a):
         sys.exit(f"Gate desconocido {g}. Usa G0–G9.")
     ev = evaluar_gate(a.dir, g)
     ok = sum(1 for c in ev if c["cumple"])
+    if getattr(a, "json", False):
+        track = (leer_manifest(a.dir) or {}).get("track")
+        print(json.dumps({"gate": g, "pregunta": data[g]["pregunta"], "chequeos": ev, "cumplidos": ok, "total": len(ev),
+                          "listo_para_decidir": bool(ev and ok == len(ev)), "criterios_referencia": lineas_umbral(g, track)},
+                         ensure_ascii=False, indent=2, default=str))
+        return
     print(f"## {g} — {data[g]['pregunta']}\n")
     print("| | Chequeo | Mínimo | Actual |\n|---|---|---|---|")
     for c in ev:
@@ -327,6 +387,59 @@ def cmd_add(a):
         valores[k.strip()] = v.strip()
     rid = agregar(a.dir, a.registro, valores, confirmado=a.confirmado, forzar=a.forzar)
     print(rid or "(fila agregada)")
+
+
+def _pares(campos):
+    valores = {}
+    for kv in campos:
+        if "=" not in kv:
+            sys.exit(f"Formato inválido '{kv}': usa campo=valor")
+        k, v = kv.split("=", 1)
+        valores[k.strip()] = v.strip()
+    return valores
+
+
+def cmd_update(a):
+    requiere_expediente(a.dir)
+    cambios = _pares(a.campos)
+    actualizar(a.dir, a.registro, a.id, cambios, confirmado=a.confirmado)
+    print(f"{a.id} actualizado en {a.registro}: " + ", ".join(f"{k}={v}" for k, v in cambios.items()))
+
+
+def cmd_confirmar(a):
+    requiere_expediente(a.dir)
+    hechos = confirmar(a.dir, ids=a.ids, reg=a.registro, todos=a.todos)
+    if not hechos:
+        print("No había filas en estado propuesta-agente que calzaran (nada que confirmar).")
+    for reg, rid in hechos:
+        print(f"confirmado: {reg} {rid}")
+    faltan = sorted(set(a.ids or []) - {rid for _, rid in hechos})
+    if faltan:
+        print("No encontrados o ya confirmados: " + ", ".join(faltan), file=sys.stderr)
+
+
+def cmd_set_estado(a):
+    requiere_expediente(a.dir)
+    numeros = _pares(a.numero or []) if a.numero else None
+    ruta = None
+    if a.ruta:
+        ruta = {}
+        for kv in a.ruta:
+            if "=" not in kv:
+                sys.exit(f"Formato inválido '{kv}': usa --ruta \"G1=Go\" o \"G1=Go;3;qué lo movería\"")
+            g, v = kv.split("=", 1)
+            partes = [x.strip() for x in v.split(";")]
+            ruta[g.strip()] = {k: (partes[i] if len(partes) > i else None) for i, k in enumerate(("estado", "evidencia", "mueve"))}
+    bit = None
+    if a.bitacora:
+        bit = {"que": a.bitacora, "evidencia": a.bitacora_evidencia or "—", "decision": a.bitacora_decision or "—",
+               "proxima": a.bitacora_proxima or "—"}
+    cambios = actualizar_estado(a.dir, gate=a.gate, mision_txt=a.mision, vence=a.vence, criterio=a.criterio,
+                                estado_mision=a.estado_mision, numeros=numeros, ruta_updates=ruta, bitacora_fila=bit)
+    if not cambios:
+        print("Sin cambios: indica al menos un campo (--gate, --mision, --numero, --ruta, --bitacora...).")
+        return
+    print("00_estado.md actualizado:\n" + "\n".join(f"- {c}" for c in cambios))
 
 
 def cmd_ver(a):
@@ -618,10 +731,11 @@ def main(argv=None):
     tracks = list(umbrales_data()["tracks"])
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest="cmd", required=True)
-    p = sp.add_parser("doctor"); p.add_argument("--dir", default="."); p.set_defaults(f=cmd_doctor)
+    p = sp.add_parser("doctor"); p.add_argument("--dir", default=".")
+    p.add_argument("--sin-red", action="store_true", help="no prueba la conexión a internet"); p.set_defaults(f=cmd_doctor)
     for nombre, fn in (("init", cmd_init), ("onboarding", cmd_onboarding)):
         p = sp.add_parser(nombre); p.add_argument("--dir", default="."); p.add_argument("--proyecto", required=True)
-        p.add_argument("--modo", default="empezar", choices=["empezar", "pulir", "complementar"])
+        p.add_argument("--modo", default="empezar", choices=["empezar", "pulir", "complementar", "hackaton"])
         p.add_argument("--nivel", default="completo", choices=list(NIVELES))
         p.add_argument("--track", choices=tracks); p.set_defaults(f=fn)
         if nombre == "onboarding":
@@ -630,11 +744,24 @@ def main(argv=None):
             p.add_argument("--situacion", default="", help="3a) situación societaria en Chile")
             p.add_argument("--objetivo", default="", help="3b) objetivo de financiamiento")
             p.add_argument("--gate", help="fuerza el gate en vez de inferirlo")
-    p = sp.add_parser("estado"); p.add_argument("--dir", default="."); p.set_defaults(f=cmd_estado)
-    p = sp.add_parser("gate"); p.add_argument("--dir", default="."); p.add_argument("--gate"); p.set_defaults(f=cmd_gate)
+    p = sp.add_parser("estado"); p.add_argument("--dir", default="."); p.add_argument("--json", action="store_true")
+    p.set_defaults(f=cmd_estado)
+    p = sp.add_parser("gate"); p.add_argument("--dir", default="."); p.add_argument("--gate"); p.add_argument("--json", action="store_true")
+    p.set_defaults(f=cmd_gate)
     p = sp.add_parser("add"); p.add_argument("registro"); p.add_argument("campos", nargs="+")
     p.add_argument("--dir", default="."); p.add_argument("--confirmado", action="store_true")
     p.add_argument("--forzar", action="store_true"); p.set_defaults(f=cmd_add)
+    p = sp.add_parser("update"); p.add_argument("registro"); p.add_argument("id"); p.add_argument("campos", nargs="+")
+    p.add_argument("--dir", default="."); p.add_argument("--confirmado", action="store_true"); p.set_defaults(f=cmd_update)
+    p = sp.add_parser("confirmar"); p.add_argument("ids", nargs="*"); p.add_argument("--registro")
+    p.add_argument("--todos", action="store_true"); p.add_argument("--dir", default="."); p.set_defaults(f=cmd_confirmar)
+    p = sp.add_parser("set-estado"); p.add_argument("--dir", default="."); p.add_argument("--gate"); p.add_argument("--mision")
+    p.add_argument("--vence"); p.add_argument("--criterio"); p.add_argument("--estado-mision")
+    p.add_argument("--numero", action="append", help="etiqueta=valor de «Números clave» (repetible)")
+    p.add_argument("--ruta", action="append", help="G1=estado[;evidencia 0-4[;qué lo movería]] (repetible)")
+    p.add_argument("--bitacora", help="qué se hizo en la sesión (agrega una fila a la bitácora de sesiones)")
+    p.add_argument("--bitacora-evidencia"); p.add_argument("--bitacora-decision"); p.add_argument("--bitacora-proxima")
+    p.set_defaults(f=cmd_set_estado)
     p = sp.add_parser("ver"); p.add_argument("registro"); p.add_argument("--dir", default=".")
     p.add_argument("--ultimos", type=int); p.add_argument("--columnas"); p.add_argument("--ancho", type=int, default=50)
     p.set_defaults(f=cmd_ver)

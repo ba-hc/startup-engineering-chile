@@ -39,6 +39,8 @@ python $S/auditar.py --dir $D                 # contradicciones, sesgos e integr
 python $S/dataroom.py revisar --dir $D        # qué falta para un data room
 python $S/modelo_xlsx.py leer $D/expediente/entregables/modelo_financiero.xlsx --hoja Supuestos
 python $S/finanzas.py escenarios --modelo $D/expediente/entregables/modelo_financiero.xlsx
+python $S/pitch.py preparar --dir $D --formato 3min --audiencia hackaton
+python $S/pitch.py revisar $D/expediente/entregables/guion_pitch_3min.md --dir $D
 ```
 
 Para ver el modo cohorte, arma el fixture del eval de cohorte (`mkdir cohorte && cd cohorte && bash ../skills/startup-engineering-chile/evals/cohorte-incubadora-dos-equipos/place-files.sh`) y corre `python ../$S/cohorte.py --raiz . --html tablero.html --xlsx cohorte.xlsx`.

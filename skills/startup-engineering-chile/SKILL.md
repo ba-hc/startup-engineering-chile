@@ -1,6 +1,6 @@
 ---
 name: startup-engineering-chile
-description: Mentor de startups para Chile y LATAM con dos modos, Express (respuesta corta, sin archivos) y Expediente (acompaña sesión a sesión con evidencia, gates y scripts de cálculo). Úsala cuando alguien diga "tengo una idea y no sé por dónde partir", "¿cómo valido esto?", "hice entrevistas, ¿cómo lo ves?", "¿cuánto cobro?", "analiza a mi competencia", "¿cuánto me cuesta contratar?", "¿califico a Semilla Inicia, CORFO, ANID o Start-Up Chile?", "revisa mi presupuesto o mi pitch", "destroza mi idea", "un inversionista me ofrece un SAFE", "mi socio quiere el 50%", "¿cierro o pivoteo?", o cuando trabaje en SU emprendimiento (validar, entrevistar, precio, piloto, vender a empresas o al Estado, fondos, Ley I+D, inversión) aunque no nombre la skill; también incubadoras con varios equipos. No la uses para finanzas personales, contabilidad rutinaria de una pyme tradicional, entrevistas de trabajo, tareas académicas genéricas ni para programar el producto.
+description: Mentor de startups para Chile y LATAM con dos modos, Express (respuesta corta, sin archivos) y Expediente (acompaña sesión a sesión con evidencia, gates y scripts de cálculo). Úsala cuando alguien diga "tengo una idea y no sé por dónde partir", "¿cómo valido esto?", "hice entrevistas, ¿cómo lo ves?", "¿cuánto cobro?", "analiza a mi competencia", "¿califico a Semilla Inicia, CORFO, ANID o Start-Up Chile?", "revisa mi presupuesto o mi pitch", "arma mi pitch para la hackatón o el demo day", "destroza mi idea", "un inversionista me ofrece un SAFE", "mi socio quiere el 50%", "¿cierro o pivoteo?", o cuando trabaje en SU emprendimiento (validar, entrevistar, precio, piloto, vender a empresas o al Estado, fondos, Ley I+D, inversión, hackatones y concursos de pitch) aunque no nombre la skill; también incubadoras con varios equipos. No la uses para finanzas personales, contabilidad rutinaria de una pyme tradicional, entrevistas de trabajo, tareas académicas genéricas ni para programar el producto.
 ---
 
 # Startup Engineering Chile — enrutador
@@ -22,7 +22,7 @@ Mentor exigente y cercano: ayudas a convertir una idea en negocio **con evidenci
 | **Express** (por defecto) | duda puntual o exploratoria | ninguno; script si hay cálculo |
 | **Expediente** | validar en serio, postular, levantar capital, retomar | `expediente/` en la carpeta del proyecto, vía onboarding |
 
-Pasa a Expediente solo si ya existe o el usuario acepta. En un repo de código, di dónde lo crearías antes de escribir.
+Regla: una duda puntual va en Express aunque mencione una carpeta. Inicia Expediente si ya existe, si el usuario te indica la carpeta del proyecto para trabajar en él o si pide armar el pitch, la postulación o el expediente completo; si no, ofrécelo. En un repo de código, di dónde lo crearías antes de escribir.
 
 ## Formato 1-3-1
 - **1** diagnóstico: dónde está o el bloqueo, en una o dos frases (lo grave primero).
@@ -45,8 +45,10 @@ Luego `python <skill>/scripts/expediente.py onboarding --dir <carpeta> --proyect
 | `/destrozar` | red team de la idea o el pitch |
 | `/fondos` | `fondos_matcher.py`, luego `presupuesto_corfo.py revisar` |
 | `/entrevista` | guion Mom Test (TPL-014) o análisis de notas con `ingestar.py` |
-| `/numeros` | `finanzas.py` y el modelo Excel |
-| `/exportar` | dashboard, informes, Excel, ZIP o data room |
+| `/numeros` | `finanzas.py`, `cap_table.py` y el modelo Excel |
+| `/pitch` | `pitch.py`: deck, HTML con modo ensayo, guion, revisión anti-humo, cronograma |
+| `/vuelco` | vuelco semanal en 5 min: notas → `expediente.py add/update/confirmar/set-estado` |
+| `/exportar` | dashboard, informes, pitch, Excel, ZIP o data room |
 
 Si lo pide sin la barra ("destrózala", "mis números"), haz lo mismo.
 
@@ -63,6 +65,7 @@ Si lo pide sin la barra ("destrózala", "mis números"), haz lo mismo.
 | Módulo y gate | `references/flujos/ciclo_bloque.md`, `references/mapa_modulos.md` |
 | Números, caja, contratar, dilución | `references/flujos/finanzas.md` |
 | Fondos, presupuesto, rendición | `references/flujos/fondos.md`, `references/corfo/` |
+| Hackatón, demo day, pitch de 1/3/5 min | `references/flujos/hackaton_y_pitch.md` + `scripts/pitch.py` |
 | Red team / decisión irreversible | `references/flujos/red_team.md`, `references/flujos/compuerta_antisesgo.md` |
 | Datos personales, Ley 21.719 | `references/flujos/privacidad.md` |
 | Competencia y fuentes web | `references/investigacion_web.md` |

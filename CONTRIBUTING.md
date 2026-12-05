@@ -41,7 +41,7 @@ Las fuentes están en cuatro archivos por tema (`references/biblioteca/fuentes_p
 - Menciónalo en el enrutador de `SKILL.md` (tabla o lista de «Otros temas»; `SKILL.md` debe seguir bajo ~5 KB, lo revisa `check_refs.py`) y en `references/mapa_modulos.md`.
 
 ## Plantillas
-Las 40 troncales siguen el mismo formato: encabezado pedagógico (Para qué sirve, Cuándo NO usarla, Micro-ejemplo resuelto), Gate / Alimenta, Completar, Ejemplo bueno (ficticio), Ejemplo malo y por qué falla, Criterio de aceptación y Decisión. Los ejemplos son ficticios. Si una plantilla de catálogo merece ser troncal, márcala en `catalogo_plantillas.csv` y escríbela completa con ese formato.
+Las 41 troncales siguen el mismo formato: encabezado pedagógico (Para qué sirve, Cuándo NO usarla, Micro-ejemplo resuelto), Gate / Alimenta, Completar, Ejemplo bueno (ficticio), Ejemplo malo y por qué falla, Criterio de aceptación y Decisión. Los ejemplos son ficticios. Si una plantilla de catálogo merece ser troncal, márcala en `catalogo_plantillas.csv` y escríbela completa con ese formato.
 
 ## Scripts
 - Solo biblioteca estándar de Python 3.8+, con cabecera PEP 723.

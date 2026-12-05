@@ -49,6 +49,10 @@ COMUNES = {"El", "La", "Los", "Las", "Un", "Una", "Yo", "Sí", "Si", "No", "Pero
            "Antes", "Ahora", "Hoy", "Ayer", "Mañana", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado",
            "Domingo", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre",
            "Octubre", "Noviembre", "Diciembre", "Nota", "Notas", "Pregunta", "Respuesta", "Hecho", "Cita"}
+# Roles o áreas que aparecen en el nombre de un hablante ("Jefe Operaciones:") y no identifican a nadie por sí solos.
+ROLES_GENERICOS = {"jefe", "jefa", "gerente", "cliente", "operaciones", "supervisora", "supervisor", "director", "directora",
+                   "analista", "usuario", "usuaria", "vendedor", "comprador", "socio", "socia", "fundador", "fundadora", "medico",
+                   "médico", "enfermera", "enfermero", "equipo", "area", "área", "persona", "admin", "soporte", "ventas"}
 
 
 # Nombres por contexto: tratamiento o frase de presentación seguida de una o dos palabras con mayúscula.
@@ -106,7 +110,8 @@ def anonimizar(txt, nombres=(), entrevistador=None):
     for h, r in reemplazo_h.items():
         txt = re.sub(r"^" + re.escape(h) + r"\s*:", r + ":", txt, flags=re.M)
         txt, k = re.subn(r"\b" + re.escape(h) + r"\b", r, txt)
-        for parte in [x for x in h.split() if len(x) > 2]:  # nombre o apellido suelto
+        partes = [x for x in h.split() if len(x) > 2 and x not in COMUNES and x.lower() not in ROLES_GENERICOS]
+        for parte in partes:  # nombre o apellido suelto (no roles genéricos como "Jefe" u "Operaciones")
             txt, k2 = re.subn(r"\b" + re.escape(parte) + r"\b", "[NOMBRE]", txt)
             k += k2
         conteo["hablantes"] = conteo.get("hablantes", 0) + 1 + k
@@ -136,21 +141,42 @@ def sospechosos(txt):
     return sorted(cand, key=lambda w: -cand[w])[:15]
 
 
+def max_id_entrevistas(base):
+    """Mayor número ENT-NNN usado en entrevistas.csv o en investigacion/notas/ENT-NNN_anon.md."""
+    import expediente as ex
+    mx = 0
+    for d in ex.filas(base, "entrevistas"):
+        m = re.fullmatch(r"ENT-(\d+)", (list(d.values())[0] if d else "").strip())
+        if m:
+            mx = max(mx, int(m.group(1)))
+    notas = os.path.join(ex.exp_dir(base), "investigacion", "notas")
+    if os.path.isdir(notas):
+        for f in os.listdir(notas):
+            m = re.fullmatch(r"ENT-(\d+)_anon\.md", f)
+            if m:
+                mx = max(mx, int(m.group(1)))
+    return mx
+
+
 def cmd_anonimizar(a):
     import expediente as ex
     ex.requiere_expediente(a.dir)
     nombres = a.nombres.split(",") if a.nombres else []
+    siguiente = max_id_entrevistas(a.dir) + 1
     for i, arch in enumerate(a.archivos):
         txt = open(arch, encoding="utf-8-sig", errors="replace").read()
         anon, conteo = anonimizar(txt, nombres, a.entrevistador)
-        eid = a.id if (a.id and len(a.archivos) == 1) else ex.siguiente_id(a.dir, "entrevistas")
-        if a.id and len(a.archivos) > 1:
-            n = int(a.id.split("-")[-1]) + i
-            eid = f"ENT-{n:03d}"
+        if a.id and len(a.archivos) == 1:
+            eid = a.id
+        elif a.id:
+            eid = f"ENT-{int(a.id.split('-')[-1]) + i:03d}"
+        else:
+            eid = f"ENT-{siguiente + i:03d}"
         dst = os.path.join(ex.exp_dir(a.dir), "investigacion", "notas", f"{eid}_anon.md")
         if os.path.exists(dst):
             sys.exit(f"Ya existe {dst}; usa otro --id.")
-        cab = (f"# {eid} — notas anonimizadas\n\n> Origen: {os.path.basename(arch)} (el original no se guarda en el expediente). "
+        ext = os.path.splitext(arch)[1].lstrip(".").lower() or "sin extensión"
+        cab = (f"# {eid} — notas anonimizadas\n\n> Origen: archivo original ({ext}, el original no se guarda en el expediente). "
                f"Reemplazos: {', '.join(f'{k}×{v}' for k, v in conteo.items()) or 'ninguno'}.\n\n")
         ex.escribir_atomico(dst, cab + anon.strip() + "\n")
         print(f"Creado {dst}")

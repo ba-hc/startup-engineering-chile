@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: ley-id-credito-tributario
+expected_outcome: |
+  Respuesta corta en modo Express (consulta puntual, sin crear expediente): el beneficio aplica solo al gasto no financiado con recursos públicos ($120 M de $180 M); calcula con finanzas.py ley-id un crédito de 35% (≈ $42 M) contra primera categoría y el 65% restante (≈ $78 M) como gasto (≈ $21 M de menor impuesto a 27%), ahorro total ≈ $63 M; advierte que requiere certificación de CORFO del proyecto (o contrato con un centro registrado), que el software debe resolver una incertidumbre tecnológica, el tope de 15.000 UTM, el arancel (hasta 4%, mínimo 10 UTM) y el remanente; pide confirmar con el contador y cita la fecha de verificación.

@@ -23,6 +23,7 @@ import finanzas  # noqa: E402
 import fondos_lint  # noqa: E402
 import ingestar as ingesta  # noqa: E402
 import modelo_xlsx  # noqa: E402
+import pitch  # noqa: E402
 
 
 def correr(mod, *args):
@@ -214,8 +215,10 @@ class TestFinanzas(unittest.TestCase):
         self.assertIn("$1.200.000", out)
 
     def test_honorarios(self):
-        _, out = correr(finanzas, "honorarios", "--bruto", "100000")
+        _, out = correr(finanzas, "honorarios", "--bruto", "100000", "--fecha", "2026-12-05")
         self.assertIn("$15.250", out)
+        _, out_2027 = correr(finanzas, "honorarios", "--bruto", "100000", "--fecha", "2027-01-15")
+        self.assertIn("$16.000", out_2027)
 
 
 class TestFondos(ConExpediente):
@@ -773,7 +776,7 @@ class TestFixturesDeEvals(unittest.TestCase):
 
 class TestComandos(unittest.TestCase):
     def test_atajos_del_plugin(self):
-        for nombre in ("estado", "destrozar", "fondos", "entrevista", "numeros", "exportar"):
+        for nombre in ("estado", "destrozar", "fondos", "entrevista", "numeros", "exportar", "pitch", "vuelco"):
             with self.subTest(atajo=nombre):
                 with open(os.path.join(RAIZ, "commands", nombre + ".md"), encoding="utf-8") as fh:
                     txt = fh.read()
@@ -787,3 +790,190 @@ class TestComandos(unittest.TestCase):
         self.assertLess(len(txt.split("---", 2)[2]), 6500)
         for clave in ("Express", "1-3-1", "onboarding", "/estado"):
             self.assertIn(clave, txt)
+
+
+# ---------------------------------------------------------------------------------------------
+# v2.1: regresiones críticas, mutación de expediente, vigencias 2027 y suite hackatón / pitch
+# ---------------------------------------------------------------------------------------------
+class TestRegresionesV21(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_cap_table_sin_inflacion_x10_y_ronda_base_real(self):
+        self.assertEqual(cap_table.n("50000000.0"), 50000000.0)
+        self.assertEqual(cap_table.n("12.5"), 12.5)
+        self.assertEqual(cap_table.n("1.200.000,50"), 1200000.5)
+        correr(ex, "init", "--dir", self.dir, "--proyecto", "CapTest")
+        correr(cap_table, "init", "--dir", self.dir, "--fundadores", "Ana:60,Beto:40", "--acciones", "1000000")
+        correr(cap_table, "emitir", "--dir", self.dir, "--titular", "Carla", "--acciones", "100000",
+               "--vesting", "48", "--cliff", "12", "--inicio-vesting", "2026-01-01")
+        correr(cap_table, "safe", "--dir", self.dir, "--titular", "Ángel", "--monto", "50000000", "--cap", "1500000000")
+        code, out = correr(cap_table, "ronda", "--dir", self.dir, "--pre", "2000000000", "--inversion", "500000000")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Ángel", out)
+        # Base real: 1.100.000 acciones + SAFE (no 10M hardcoded)
+        self.assertIn("600.000", out)
+
+    def test_finanzas_liquido_con_gratificacion_y_json(self):
+        code, out = correr(finanzas, "costo-empleado", "--liquido", "600000", "--gratificacion",
+                           "--uf", "40000", "--utm", "70000", "--json")
+        self.assertEqual(code, 0, out)
+        data = json.loads(out)
+        self.assertAlmostEqual(data["liquido"], 600000.0, delta=500.0)
+        self.assertLess(data["bruto"], 600000.0)
+        code, u_out = correr(finanzas, "unit", "--precio", "100000", "--costo-variable", "20000",
+                             "--cac", "120000", "--churn", "0.05", "--json")
+        self.assertEqual(code, 0, u_out)
+        self.assertGreater(json.loads(u_out)["ltv_cac"], 1)
+
+    def test_fondos_perfil_anid_mujeres_meses_y_tipo_aporte(self):
+        import datetime as dt
+        from core import fondos
+
+        p = fondos.perfil_desde_estado(
+            "## Perfil\n- **Una frase:** SaaS de inventario para panaderías y cafeterías.\n"
+            "- **Situación societaria en Chile:** SpA sin ventas, no recupera IVA.\n"
+            "- **Objetivo de financiamiento:** Start-Up Chile Ignite\n"
+        )
+        self.assertFalse(p["tradicional"])
+        self.assertFalse(p["recupera_iva"])
+        self.assertEqual(p["instrumento"], "startup_chile_ignite")
+        self.assertEqual(fondos.meses_entre(dt.date(2026, 1, 15), dt.date(2026, 11, 15)), 10)
+        self.assertEqual(fondos.meses_entre(dt.date(2027, 3, 1), dt.date(2027, 10, 31)), 8)
+
+        r, _ = fondos.reglas()
+        anid = r["instrumentos"]["anid_startup_ctci"]
+        fila_90_10 = [{"gasto_id": "GAS-001", "actividad": "I+D", "resultado": "R1",
+                       "cuenta_presupuestaria": "Operacion", "presupuesto_CLP": "100000000",
+                       "subsidio_CLP": "90000000", "aporte_CLP": "10000000",
+                       "tipo_aporte": "pecuniario", "iva_incluido": "no"}]
+        res_m, _, _ = fondos.revisar_presupuesto(fila_90_10, anid, mujeres=True)
+        self.assertEqual([x for x in res_m if x[0] == "PROBLEMA"], [])
+
+        fila_vacio = [{"gasto_id": "GAS-001", "actividad": "I+D", "resultado": "R1",
+                       "cuenta_presupuestaria": "Operacion", "presupuesto_CLP": "100000000",
+                       "subsidio_CLP": "85000000", "aporte_CLP": "15000000",
+                       "tipo_aporte": "", "iva_incluido": "no"}]
+        res_v, tot_v, _ = fondos.revisar_presupuesto(fila_vacio, anid, mujeres=False)
+        self.assertEqual(tot_v["pecuniario"], 0.0)
+        self.assertTrue(any(e == "PROBLEMA" for e, _ in res_v))
+
+        code, m_out = correr(fondos_matcher, "--tipo", "juridica", "--meses-inicio", "10", "--ventas-12m", "0", "--mujeres", "--json")
+        self.assertEqual(code, 0, m_out)
+        claves = [item["clave"] for item in json.loads(m_out)["instrumentos"]]
+        self.assertNotIn("semilla_inicia_mujeres", claves)
+
+    def test_expediente_mutacion_y_proteccion_onboarding(self):
+        correr(ex, "onboarding", "--dir", self.dir, "--proyecto", "HackApp", "--modo", "hackaton",
+               "--problema", "Pymes pierden boletas", "--evidencia", "sin entrevistas",
+               "--situacion", "persona natural", "--objetivo", "validar en 48h")
+        manifest_path = os.path.join(self.dir, "expediente", "manifest.json")
+        with open(manifest_path, encoding="utf-8") as fh:
+            antes = fh.read()
+        code, _ = correr(ex, "onboarding", "--dir", self.dir, "--proyecto", "Otro")
+        self.assertNotEqual(code, 0)
+        with open(manifest_path, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), antes)
+
+        code, st_out = correr(ex, "estado", "--dir", self.dir)
+        self.assertEqual(code, 0)
+        self.assertNotIn("## Trabajo de campo pendiente", st_out)
+
+        code, st_json = correr(ex, "estado", "--dir", self.dir, "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(st_json)["proyecto"], "HackApp")
+
+        correr(ex, "add", "hipotesis", "enunciado_refutable=Pierden tiempo", "--dir", self.dir)
+        correr(ex, "add", "experimentos", "hypothesis_id=H-001", "metrica=tasa", "umbral=>=3/5", "--dir", self.dir)
+        code, u_out = correr(ex, "update", "experimentos", "EXP-001", "resultado=4/5", "decision=Go", "--dir", self.dir)
+        self.assertEqual(code, 0, u_out)
+        code, c_out = correr(ex, "confirmar", "--todos", "--dir", self.dir)
+        self.assertEqual(code, 0, c_out)
+        self.assertIn("H-001", c_out)
+        code, s_out = correr(ex, "set-estado", "--dir", self.dir, "--gate", "G1", "--numero", "Precio mensual=25000")
+        self.assertEqual(code, 0, s_out)
+        self.assertEqual(ex.gate_actual_de(self.dir), "G1")
+
+    def test_ingestar_lote_privacidad_y_roles(self):
+        correr(ex, "init", "--dir", self.dir, "--proyecto", "Notas")
+        n1 = os.path.join(self.dir, "juan_perez_entrevista.txt")
+        n2 = os.path.join(self.dir, "maria_lopez_entrevista.txt")
+        with open(n1, "w", encoding="utf-8") as fh:
+            fh.write("Jefe Operaciones: El sistema falla los lunes.\n")
+        with open(n2, "w", encoding="utf-8") as fh:
+            fh.write("Entrevistado: Demoramos 3 horas.\n")
+        code, out = correr(ingesta, "anonimizar", n1, n2, "--dir", self.dir)
+        self.assertEqual(code, 0, out)
+        p1 = os.path.join(self.dir, "expediente", "investigacion", "notas", "ENT-001_anon.md")
+        p2 = os.path.join(self.dir, "expediente", "investigacion", "notas", "ENT-002_anon.md")
+        self.assertTrue(os.path.exists(p1) and os.path.exists(p2))
+        with open(p1, encoding="utf-8") as fh:
+            txt1 = fh.read()
+        self.assertNotIn("juan_perez", txt1)
+        self.assertNotIn("[NOMBRE]", txt1)
+
+    def test_dataroom_cohorte_y_dashboard_json(self):
+        import re
+        dst = os.path.join(self.dir, "demo")
+        shutil.copytree(DEMO, dst)
+        code, dr_out = correr(dataroom, "revisar", "--dir", dst)
+        self.assertIn("1_societario", dr_out)
+        # TPL-095 (pre-mortem) no debe clasificarse como cesión de PI
+        pi_pats = [pat for carpeta, docs in dataroom.CARPETAS if carpeta == "3_propiedad_intelectual" for _, pat, _ in docs]
+        self.assertTrue(any("TPL-096" in p for p in pi_pats))
+        self.assertFalse(any("TPL-095" in p for p in pi_pats))
+
+        correr(dashboard, "--dir", dst)
+        with open(os.path.join(dst, "expediente", "entregables", "dashboard.html"), encoding="utf-8") as fh:
+            html_txt = fh.read()
+        m = re.search(r"id='datos'>(.*?)</script>", html_txt)
+        self.assertIsNotNone(m)
+        self.assertEqual(json.loads(m.group(1))["proyecto"], "InspectaYa (demo ficticia)")
+
+        c_dir = os.path.join(self.dir, "coh")
+        armar_fixture.armar(os.path.join(EVALS, "cohorte-incubadora-dos-equipos"), c_dir)
+        chtml = os.path.join(c_dir, "cohorte.html")
+        code, _ = correr(cohorte, "--raiz", c_dir, "--html", chtml)
+        self.assertEqual(code, 0)
+        with open(chtml, encoding="utf-8") as fh:
+            ctxt = fh.read()
+        ths = len(re.findall(r"<th>", ctxt))
+        primera_fila = re.search(r"<tbody><tr>(.*?)</tr>|<tr>(<td>.*?)</tr>", ctxt)
+        tds = len(re.findall(r"<td>", primera_fila.group(0)))
+        self.assertEqual(ths, tds)
+
+    def test_pitch_preparar_revisar_y_cronograma(self):
+        import re
+        dst = os.path.join(self.dir, "demo")
+        shutil.copytree(DEMO, dst)
+        code, out = correr(pitch, "preparar", "--dir", dst, "--formato", "3min", "--audiencia", "hackaton")
+        self.assertEqual(code, 0, out)
+        ent = os.path.join(dst, "expediente", "entregables")
+        md_p = os.path.join(ent, "pitch_deck_3min.md")
+        html_p = os.path.join(ent, "pitch_deck_3min.html")
+        guion_p = os.path.join(ent, "guion_pitch_3min.md")
+        for p in (md_p, html_p, guion_p):
+            self.assertTrue(os.path.isfile(p), p)
+        with open(html_p, encoding="utf-8") as fh:
+            h = fh.read()
+        self.assertNotIn("<script src", h)
+        self.assertNotIn("<link", h)
+        self.assertIn("modo presentador", h)
+        m_json = re.search(r'id="datos">(.*?)</script>', h)
+        self.assertIsNotNone(m_json)
+        self.assertEqual(len(json.loads(m_json.group(1))["slides"]), 10)
+
+        humo = os.path.join(self.dir, "humo.md")
+        with open(humo, "w", encoding="utf-8") as fh:
+            fh.write("# Pitch\nSomos la solución revolucionaria con IA y no tenemos competencia en el 1% del mercado. [FALTA EVIDENCIA]\n")
+        code, r_out = correr(pitch, "revisar", humo, "--formato", "1min", "--json")
+        self.assertEqual(code, 1)
+        rep = json.loads(r_out)
+        self.assertTrue(rep["problemas"])
+
+        code, c_out = correr(pitch, "cronograma", "--horas", "48", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(c_out)["horas"], 48)

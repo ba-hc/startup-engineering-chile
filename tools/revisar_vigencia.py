@@ -20,6 +20,11 @@ import os
 import re
 import sys
 
+try:  # consola de Windows (cp1252): evita UnicodeEncodeError al imprimir tildes o símbolos
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILL = os.path.join(RAIZ, "skills", "startup-engineering-chile")
 JSONS = [("assets/parametros_cl.json", 6), ("assets/fondos/instrumentos.json", 3), ("assets/umbrales_gates.json", 12)]

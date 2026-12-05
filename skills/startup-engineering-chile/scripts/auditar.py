@@ -16,12 +16,13 @@
   - señales de sesgo: entrevistas complacientes, costo hundido, funciones agregadas antes de validar.
 
 Uso:
-  auditar.py --dir RUTA [--dias-hipotesis 30] [--estricto] [--hoy AAAA-MM-DD]
+  auditar.py --dir RUTA [--dias-hipotesis 30] [--estricto] [--hoy AAAA-MM-DD] [--json]
 
 Cada hallazgo es una pregunta para el fundador, no un veredicto. Solo biblioteca estándar (3.8+).
 """
 import argparse
 import datetime as dt
+import json
 import os
 import re
 import sys
@@ -230,8 +231,12 @@ def auditar(base, dias_hip=30, hoy=None):
               "¿Feature creep? Antes de construir más, confirma problema y propuesta (G1–G3).")
     # 8. Precio del modelo vs pipeline
     modelo = os.path.join(ex.exp_dir(base), "entregables", "modelo_financiero.xlsx")
-    valores = [numero(d.get("valor_estimado_CLP", ""))[0] for d in pipe]
-    valores = [v for v in valores if v]
+    # Solo montos en pesos: un valor en UF o USD no se compara como si fueran CLP.
+    valores = []
+    for d in pipe:
+        v, moneda = ex.parse_monto(d.get("valor_estimado_CLP", ""))
+        if v and moneda == "CLP":
+            valores.append(v)
     if os.path.exists(modelo) and valores:
         try:
             import modelo_xlsx
@@ -260,17 +265,25 @@ def main(argv=None):
     ap.add_argument("--dias-hipotesis", type=int, default=30)
     ap.add_argument("--estricto", action="store_true", help="código de salida 1 si hay alertas")
     ap.add_argument("--hoy", help="fecha de referencia AAAA-MM-DD (por defecto, hoy; útil para un expediente de ejemplo)")
+    ap.add_argument("--json", action="store_true", help="salida JSON (para otras herramientas)")
     a = ap.parse_args(argv)
     ex.requiere_expediente(a.dir)
     hoy = dt.date.fromisoformat(a.hoy) if a.hoy else dt.date.today()
     hs = auditar(a.dir, a.dias_hipotesis, hoy)
     orden = {"ALERTA": 0, "aviso": 1, "info": 2}
+    n = sum(1 for x in hs if x[0] == "ALERTA")
+    if a.json:
+        print(json.dumps({"proyecto": ex.nombre_proyecto(a.dir), "fecha": hoy.isoformat(), "alertas": n,
+                          "avisos": sum(1 for x in hs if x[0] == "aviso"),
+                          "hallazgos": [{"nivel": nv, "tema": t, "texto": tx, "accion": ac}
+                                        for nv, t, tx, ac in sorted(hs, key=lambda x: orden[x[0]])]},
+                         ensure_ascii=False, indent=2))
+        sys.exit(1 if a.estricto and n else 0)
     print(f"# Auditoría de coherencia — {ex.nombre_proyecto(a.dir)} — {hoy.isoformat()}\n")
     if not hs:
         print("Sin contradicciones ni señales de sesgo detectadas por las reglas automáticas.")
     for nivel, tema, texto, accion in sorted(hs, key=lambda x: orden[x[0]]):
         print(f"- **{nivel}** [{tema}] {texto}\n  → {accion}")
-    n = sum(1 for x in hs if x[0] == "ALERTA")
     print(f"\n{n} alerta(s), {sum(1 for x in hs if x[0] == 'aviso')} aviso(s). Son preguntas para el fundador, no veredictos.")
     sys.exit(1 if a.estricto and n else 0)
 

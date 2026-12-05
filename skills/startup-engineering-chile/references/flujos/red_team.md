@@ -1,6 +1,6 @@
 # Red team: ensayo contra objeciones duras
 
-Conversacional, no un documento. El fundador elige una persona (o las tres en serie); tú la interpretas con firmeza y respeto, **una objeción a la vez**, esperas su respuesta y repreguntas si esquiva. Basa cada objeción en el expediente: lo que no está registrado se cuestiona.
+Conversacional, no un documento. El fundador elige una persona (o varias en serie); tú la interpretas con firmeza y respeto, **una objeción a la vez**, esperas su respuesta y repreguntas si esquiva. Basa cada objeción en el expediente: lo que no está registrado se cuestiona.
 
 ## Personas
 **1. Evaluadora CORFO escéptica**
@@ -24,6 +24,14 @@ Conversacional, no un documento. El fundador elige una persona (o las tres en se
 - Retención: ¿cohortes? ¿NRR? ¿Por qué un cliente renovaría?
 - ¿Cuánto levantan, para llegar a qué hito medible, y cuánto runway da?
 - Cap table: ¿quién tiene qué, hay vesting, la PI está en la empresa?
+
+**4. Jurado de Hackatón / Demo Day**
+- ¿Qué construyeron de verdad en estas horas y qué es mockup? Muéstrenme el camino completo funcionando.
+- ¿Qué evidencia de calle lograron? ¿Con cuántas personas del segmento hablaron y qué hicieron ellas después?
+- ¿Por qué esto no lo resuelve ChatGPT, una planilla o el incumbente que ya está en el mercado?
+- ¿Cuál es el momento "wow" y quién pagaría por él? ¿Hay un precio probado o es supuesto?
+- ¿Qué pasa el lunes después de la hackatón? ¿Siguen con esto, quién y con qué dedicación?
+Flujo completo y preguntas del guion: `references/flujos/hackaton_y_pitch.md`.
 
 ## Cierre del ensayo
 1. Tabla: objeción · calidad de la respuesta (sólida / débil / sin respuesta) · evidencia que falta.

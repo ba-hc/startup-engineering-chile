@@ -6,6 +6,36 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - **menor:** flujos, scripts o plantillas nuevas;
 - **parche:** correcciones y actualización de cifras.
 
+## [2.1.0] - 2026-12-05
+
+Versión menor: suite de hackatón y pitch, vuelco semanal y edición del expediente sin tocar archivos a mano. No cambia el esquema del expediente (sigue en v3).
+
+### Agregado
+- **`pitch.py`** (suite de hackatón y pitch):
+  - `preparar`: desde el expediente (estado, registros, modelo financiero y alertas de `auditar.py`) genera `pitch_deck_<formato>.md` (Marp, 6/10/12 slides para 1/3/5 min, con notas de orador y segundos por slide), `pitch_deck_<formato>.html` (offline, sin dependencias: ←/→/Espacio, barra de progreso, tema claro/oscuro con **T**, **modo presentador/ensayo con S** con notas, tiempo objetivo y cronómetro con alertas amarilla y roja, impresión a PDF de una slide por hoja) y `guion_pitch_<formato>.md` (guion hablado con meta de palabras a 140 por minuto, protocolo de demo Golden Path + Plan B, alineación con la rúbrica del jurado y top 10 preguntas difíciles). Audiencias `hackaton`, `corfo`, `inversionista` y `b2b`; `--rubrica` con los pesos oficiales; `--demo-tipo prototipo|simulacion|produccion`.
+  - `revisar`: tiempo hablado contra el tope, densidad por slide, detector anti-humo ("no tenemos competencia", "1% del mercado", "revolucionario", "líder del mercado", "potenciado con IA"…), placeholders abiertos, cifras contra `evidencias.csv` y cobertura de los 7 bloques esenciales, con puntaje 0–100 y `--json`.
+  - `cronograma --horas 24|36|48|72`: plan horario de encuadre, validación relámpago, demo, narrativa y ensayo con red team.
+- **Flujo** `references/flujos/hackaton_y_pitch.md` y persona **Jurado de Hackatón / Demo Day** en el red team.
+- **Plantilla troncal TPL-112** (kit de hackatón y pitch); quedan 41 troncales.
+- **Atajos** `/pitch` y `/vuelco` (vuelco semanal en 5 minutos). `/numeros` incluye `cap_table.py` y `/exportar` incluye el pitch.
+- **`expediente.py`**: `update` (corrige una fila), `confirmar` (propuesta-agente → confirmado), `set-estado` (gate, misión, números clave, ruta y bitácora de sesiones), `estado`/`gate --json`, `doctor --sin-red` y `onboarding --modo hackaton` (sprint de 48 h).
+- **Fondos (`instrumentos.json`, `fondos_matcher.py`, `presupuesto_corfo.py`, `fondos_lint.py`)**: agrega `sercotec_abeja_emprende`, `sercotec_crece` y `corfo_innova_region`; `variante_mujeres` y `variante_regiones` estructuradas (incluye mínimo pecuniario 10% en ANID Startup CTCI), campo `convocatoria` y flags `--regiones` / `--json`.
+- **Vigencias legales automáticas (`parametros_cl.json`, `finanzas.py`)**: `tramos_vigencia` por fecha para los cambios 2027–2029 (retención de honorarios 16%/17%, primera categoría, reforma previsional) con `--fecha` y aviso de cambio próximo; `--json` en subcomandos financieros y `--acciones-base` / acumulación de titulares / titular en `--safe` para `dilucion`.
+- **`cap_table.py` y `auditar.py`**: `--vesting`/`--cliff`/`--inicio-vesting` en `emitir`; `ronda` usa la base real de acciones; `auditar.py --json`.
+- **Evals:** 3 casos nuevos (32 en total): `hackaton-idea-a-pitch`, `cap-table-ronda-y-vesting` y `ley-id-credito-tributario`.
+
+### Corregido
+- **`cap_table.py`:** `n()` distingue separadores de miles chilenos de decimales con punto (corrige inflación ×10 en montos y descuentos).
+- **`finanzas.py`:** la búsqueda binaria de `costo-empleado --liquido --gratificacion` ahora parte desde `0` y converge bajo ~$900.000 líquidos.
+- **Fondos (`core/fondos.py`, `fondos_matcher.py`):** `perfil_desde_estado()` ya no clasifica software B2B para rubros tradicionales como negocio tradicional ni invierte `"no recupera IVA"`, reconoce Start-Up Chile y variantes; `meses_entre()` corrige error off-by-one; `tipo_aporte` vacío ya no se suma como pecuniario; `semilla_inicia_mujeres` no se duplica con `--mujeres`.
+- **`expediente.py`:** `onboarding` ya no pisa `manifest.json` si el expediente existe; `estado` ya no muestra `Trabajo de campo pendiente` vacío.
+- **`ingestar.py`:** lotes sin `--id` asignan IDs consecutivos considerando `notas/`, `Origen:` no filtra el nombre del archivo original y roles compuestos genéricos no rompen el texto.
+- **`dataroom.py`, `cohorte.py`, `exporters.py`, `auditar.py` y `tools/revisar_vigencia.py`:** `TPL-096` en PI, desambiguación de nombres repetidos, tabla HTML de `cohorte.py` alineada a 13 columnas, JSON embebido y sort chileno/fechas en `dashboard_html`, chequeo de path traversal con `os.path.commonpath` en `restaurar()`, precio vs pipeline filtra solo CLP y salida UTF-8 en `revisar_vigencia.py`.
+
+### Cambiado
+- **`SKILL.md`**: regla explícita Express vs Expediente (una duda puntual va en Express aunque mencione una carpeta; la carpeta del proyecto para trabajar en él o el pedido de un pitch o expediente completo inician Expediente), activadores de hackatón y demo day, atajos y enrutador nuevos.
+- **README**: instalación en otros clientes de agentes (`.agents/skills/`) y nota para armar fixtures en Windows.
+
 ## [2.0.0] - 2026-11-25
 
 Versión mayor: el expediente pasa al esquema v3. `expediente.py migrar` convierte uno v1/v2 sin perder datos (deja respaldo `.bak`) y los nombres antiguos de registros siguen funcionando en `add`, `ver` y los scripts.
@@ -158,5 +188,8 @@ Versión mayor: el expediente pasa al esquema v3. `expediente.py migrar` convier
 - Instalación como plugin de Claude Code y como ZIP para Claude.ai.
 - 6 casos de prueba.
 
+[2.1.0]: https://github.com/ba-hc/startup-engineering-chile/compare/v1.2.0...v2.1.0
+[2.0.0]: https://github.com/ba-hc/startup-engineering-chile/commit/ca69824
+[1.2.0]: https://github.com/ba-hc/startup-engineering-chile/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/ba-hc/startup-engineering-chile/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ba-hc/startup-engineering-chile/releases/tag/v1.0.0
